@@ -4,6 +4,10 @@ export type PopupStyle = 'cartao' | 'folha';
 export type PopupButtonStyle = 'pilula' | 'texto' | 'selo';
 export type PopupButtonPosition = 'baixo-centro' | 'baixo-direita' | 'baixo-esquerda' | 'topo-direita';
 export type PopupButtonIcon = 'nenhum' | 'info' | 'mais' | 'duvida';
+export type PopupImagePosition = 'topo' | 'fundo';
+export type PopupCtaKind = 'whatsapp' | 'link';
+export type PopupAnimation = 'subir' | 'fade' | 'zoom';
+export type PopupBackdrop = 'escuro' | 'desfoque' | 'claro' | 'nenhum';
 
 export interface Variant { id: string; name: string; price?: string; }
 export type BgMode = 'cor' | 'gradiente' | 'imagem';
@@ -171,6 +175,13 @@ export interface Page {
   popupButtonSize?: TitleSize; // padrão 'm'
   popupButtonIcon?: PopupButtonIcon; // padrão 'info'
   popupButtonPulse?: boolean; // pulso suave; padrão desligado
+  popupImage?: string; // imagem dentro da janela (upload reduzido)
+  popupImagePosition?: PopupImagePosition; // padrão 'topo'; 'fundo' = fundo da janela com véu
+  popupCtaText?: string; // botão de ação no rodapé da janela; vazio = sem botão
+  popupCtaKind?: PopupCtaKind; // padrão 'whatsapp'
+  popupCtaUrl?: string; // só kind 'link' (http/https)
+  popupAnimation?: PopupAnimation; // ausente = animação atual do estilo da janela
+  popupBackdrop?: PopupBackdrop; // padrão 'escuro' (véu atual)
   // Item: variantes, esgotado e categoria (seções/busca)
   variants?: Variant[];
   soldOut?: boolean;

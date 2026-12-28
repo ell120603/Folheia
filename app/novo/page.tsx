@@ -17,6 +17,7 @@ export default function NovoCatalogo() {
   const segment = SEGMENTS.find((s) => s.id === segmentId) ?? SEGMENTS[0];
   const [title, setTitle] = useState('');
   const [subtitle, setSubtitle] = useState('');
+  const [whatsapp, setWhatsapp] = useState('');
   const [sizeIdx, setSizeIdx] = useState(0);
   const [custom, setCustom] = useState(false);
   const [customW, setCustomW] = useState(800);
@@ -60,7 +61,7 @@ export default function NovoCatalogo() {
         sound: soundStyle !== 'nenhum', shine, shadow: true, zoom: true,
         soundStyle, volume, sparkles, vignette, paperTexture, flipSpeed, flipStyle,
       } satisfies Effects,
-      whatsapp: '',
+      whatsapp: whatsapp.trim(),
       pages: segment.pages().map((p, i) => {
         if (i === 0 && p.type === 'capa') {
           return {
@@ -117,6 +118,18 @@ export default function NovoCatalogo() {
             <input id="subtitulo" type="text" value={subtitle} onChange={(e) => setSubtitle(e.target.value)}
               placeholder={segment.exampleSubtitle} />
           </div>
+        </div>
+
+        <div className="field">
+          <label htmlFor="whatsapp">WhatsApp da loja (com DDD)</label>
+          <input id="whatsapp" type="tel" value={whatsapp}
+            onChange={(e) => setWhatsapp(e.target.value)}
+            placeholder="5511999999999" />
+          <span className="hint">
+            Formato: 55 + DDD + número, só dígitos. É para onde os botões de
+            pedido e o botão dentro do pop-up abrem a conversa. Opcional —
+            dá para preencher depois no editor.
+          </span>
         </div>
 
         <div className="field">

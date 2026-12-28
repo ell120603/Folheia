@@ -110,6 +110,10 @@ Abrir **http://localhost:3000**. Para parar: `Ctrl+C` e depois
 - [ ] Grupo **Janela**: título e texto longo em parágrafos, estilo **cartão** e **folha**, tamanho P/M/G e cores → clicar no botão na prévia abre a janela.
 - [ ] Fechar de três jeitos: **X**, clicando fora e **Esc** → fecha nos três; folhear continua funcionando fora do botão.
 - [ ] No catálogo público, abrir o pop-up e voltar às **Estatísticas** → aberturas de “Saiba mais” sobem, com a página na lista de mais clicadas.
+- [ ] Grupo **Janela**: enviar **imagem** → aparece como faixa no topo; trocar para **Fundo da janela** → imagem atrás do texto com véu, leitura continua boa; **Remover imagem** volta ao normal.
+- [ ] **Animação de abertura** subir/fade/zoom e **fundo atrás** escuro/desfoque/claro/nenhum → abrir o pop-up na prévia a cada troca; em “nenhum” o catálogo fica visível atrás e clicar fora ainda fecha.
+- [ ] **Botão de ação dentro do pop-up**: texto “Pedir pelo WhatsApp” → aparece no rodapé da janela e abre a conversa citando o item; trocar para **link externo** com endereço `https://…` → abre em nova aba; endereço sem `https://` mostra aviso no editor e o botão não aparece.
+- [ ] Criar um catálogo novo preenchendo **WhatsApp da loja (com DDD)** na criação → já nasce com o número (conferir no editor, painel Catálogo); deixar vazio também cria normalmente.
 
 ### 11. Importar itens + preço em massa
 - [ ] Painel **Importar itens em massa** → colar 3 linhas `Nome; 310,00; 230,00; descrição` → prévia mostra quantos itens serão criados → **Importar** → páginas entram antes da contracapa.

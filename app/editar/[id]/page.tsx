@@ -298,6 +298,12 @@ export default function Editor() {
     }
   }
 
+  async function onPopupPhoto(file: File | undefined) {
+    if (!file || !page) return;
+    const out = await processUpload(file, 1000);
+    updatePage({ popupImage: out.dataUrl });
+  }
+
   const pageDims = `${catalog.size.w}×${catalog.size.h}`;
   const photoDims = page?.image
     ? (page.imageW && page.imageH
@@ -776,6 +782,28 @@ export default function Editor() {
                       onChange={(e) => updatePage({ popupText: e.target.value })} />
                     <span className="hint">Texto longo rola por dentro da janela. Fecha no X, clicando fora ou com Esc.</span>
                   </div>
+                  <div className="field">
+                    <label>Imagem da janela (opcional)</label>
+                    <input type="file" accept="image/*"
+                      onChange={(e) => onPopupPhoto(e.target.files?.[0])} />
+                    <span className="hint">Foto do passo a passo, do produto de perto, tabela de medidas…</span>
+                    {page.popupImage && (
+                      <button type="button" className="btn btn-small" style={{ justifySelf: 'start' }}
+                        onClick={() => updatePage({ popupImage: undefined })}>Remover imagem</button>
+                    )}
+                  </div>
+                  {page.popupImage && (
+                    <div className="field">
+                      <label>Onde a imagem entra</label>
+                      <div className="choice-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
+                        {([['topo', 'Faixa no topo', 'Imagem acima do título'], ['fundo', 'Fundo da janela', 'Atrás do texto, com véu para leitura']] as const).map(([v, name, hint]) => (
+                          <button key={v} type="button"
+                            className={`choice${(page.popupImagePosition ?? 'topo') === v ? ' selected' : ''}`}
+                            onClick={() => updatePage({ popupImagePosition: v })}><b>{name}</b><span>{hint}</span></button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <div className="row-2">
                     <div className="field">
                       <label>Estilo da janela</label>
@@ -821,7 +849,68 @@ export default function Editor() {
                         )}
                       </div>
                     </div>
+                    <div className="field">
+                      <label>Animação de abertura</label>
+                      <select value={page.popupAnimation ?? ''}
+                        onChange={(e) => updatePage({
+                          popupAnimation: (e.target.value || undefined) as Page['popupAnimation'],
+                        })}>
+                        <option value="">Padrão do estilo da janela</option>
+                        <option value="subir">Subir</option>
+                        <option value="fade">Fade (aparecer suave)</option>
+                        <option value="zoom">Zoom (crescer)</option>
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label>Fundo atrás da janela</label>
+                      <select value={page.popupBackdrop ?? 'escuro'}
+                        onChange={(e) => updatePage({ popupBackdrop: e.target.value as Page['popupBackdrop'] })}>
+                        <option value="escuro">Escuro</option>
+                        <option value="desfoque">Desfoque</option>
+                        <option value="claro">Claro</option>
+                        <option value="nenhum">Nenhum (catálogo visível atrás)</option>
+                      </select>
+                      <span className="hint">Mesmo sem fundo, clicar fora da janela continua fechando.</span>
+                    </div>
                   </div>
+                  <h4 className="panel-subtitle">Botão de ação dentro do pop-up</h4>
+                  <div className="field">
+                    <label>Texto do botão (opcional)</label>
+                    <input type="text" value={page.popupCtaText ?? ''}
+                      placeholder="Ex.: Pedir pelo WhatsApp / Ver no site"
+                      onChange={(e) => updatePage({ popupCtaText: e.target.value })} />
+                    <span className="hint">Vazio = sem botão. A cor acompanha a do botão “Saiba mais”.</span>
+                  </div>
+                  {page.popupCtaText?.trim() && (
+                    <div className="row-2">
+                      <div className="field">
+                        <label>Para onde o botão leva</label>
+                        <select value={page.popupCtaKind ?? 'whatsapp'}
+                          onChange={(e) => updatePage({ popupCtaKind: e.target.value as Page['popupCtaKind'] })}>
+                          <option value="whatsapp">WhatsApp da loja</option>
+                          <option value="link">Link externo</option>
+                        </select>
+                        {(page.popupCtaKind ?? 'whatsapp') === 'whatsapp' && !catalog.whatsapp.replace(/\D/g, '') && (
+                          <span className="hint" style={{ color: 'var(--danger)' }}>
+                            Preencha o WhatsApp do catálogo (painel Catálogo) para o botão abrir a conversa.
+                          </span>
+                        )}
+                      </div>
+                      {page.popupCtaKind === 'link' && (
+                        <div className="field">
+                          <label>Endereço do link</label>
+                          <input type="url" value={page.popupCtaUrl ?? ''}
+                            placeholder="https://…"
+                            onChange={(e) => updatePage({ popupCtaUrl: e.target.value })} />
+                          {page.popupCtaUrl?.trim() && !/^https?:\/\//i.test(page.popupCtaUrl.trim()) && (
+                            <span className="hint" style={{ color: 'var(--danger)' }}>
+                              Endereço inválido: precisa começar com http:// ou https:// — sem isso o botão não aparece.
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

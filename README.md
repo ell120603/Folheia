@@ -60,6 +60,8 @@ Next.js; rodar sem Docker continua igual.
   é só ponto de partida, tudo muda depois. Na seção **Personalizar** já dá
   para escolher som (com botão Ouvir), efeitos, velocidade/estilo de virada e
   layout padrão das páginas de item. Também escolhe título, subtítulo,
+  **WhatsApp da loja** (opcional, 55 + DDD + número — é para onde os
+  botões de pedido abrem),
   **tamanho da página** (800×1000 4:5, 1080×1350, 1080×1080, 1080×1920,
   A4, horizontal ou personalizado) e tema de cores inicial.
 - **`/editar/[id]` — Editor:** lista de páginas (capa, item, texto/contracapa)
@@ -158,7 +160,17 @@ fora ou com **Esc**. Tudo personalizável por página, em dois grupos no editor:
   (ⓘ, + ou ?), cor de fundo e do texto (ou padrão do tema) e pulso suave
   opcional para chamar atenção.
 - **Janela:** título, texto, estilo (cartão central ou folha subindo de
-  baixo), tamanho P/M/G e cores de fundo/texto (ou padrão do tema).
+  baixo), tamanho P/M/G, cores de fundo/texto (ou padrão do tema),
+  **imagem dentro do pop-up** (faixa no topo ou fundo da janela com véu
+  para leitura), **animação de abertura** (subir, fade ou zoom; sem
+  animação se o aparelho pede movimento reduzido) e **fundo atrás da
+  janela** (escuro, desfoque, claro ou nenhum — mesmo sem fundo, clicar
+  fora continua fechando).
+- **Botão de ação dentro do pop-up:** texto livre no rodapé da janela,
+  levando ao **WhatsApp da loja** (mensagem pronta citando o item) ou a um
+  **link externo** (http/https, abre em nova aba). Sem texto, sem botão;
+  a cor acompanha a do botão “Saiba mais” e o clique no WhatsApp entra
+  nas estatísticas com a página de origem.
 
 Temas prontos: Preto & Ouro, Branco clean, Rosa beauty, Verde natural, Azul
 confiança, Vermelho apetite e Grafite urbano — e qualquer cor pode ser

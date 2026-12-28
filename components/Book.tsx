@@ -635,30 +635,89 @@ export default function Book({ catalog, compact = false, forceSingle = false, on
           )}
         </div>
       )}
-      {popupPage && (
-        <div className="popup-backdrop" onClick={() => setPopupPage(null)}>
+      {popupPage && (() => {
+        const imgPos = popupPage.popupImage ? (popupPage.popupImagePosition ?? 'topo') : null;
+        const fundoJanela = popupPage.popupColor ?? catalog.theme.pageBg;
+        // Botão de ação interno: WhatsApp da loja ou link externo válido.
+        const ctaText = popupPage.popupCtaText?.trim();
+        const ctaKind = popupPage.popupCtaKind ?? 'whatsapp';
+        let ctaHref: string | null = null;
+        if (ctaText && ctaKind === 'whatsapp' && wa) {
+          const assunto = popupPage.popupTitle?.trim() || popupPage.title;
+          const msg = assunto
+            ? `Olá! Vi “${assunto}” no catálogo ${catalog.title} e quero saber mais.`
+            : `Olá! Vi o catálogo ${catalog.title} e quero saber mais.`;
+          ctaHref = `https://wa.me/${wa}?text=${encodeURIComponent(msg)}`;
+        } else if (ctaText && ctaKind === 'link' && popupPage.popupCtaUrl?.trim()) {
+          try {
+            const u = new URL(popupPage.popupCtaUrl.trim());
+            if (u.protocol === 'http:' || u.protocol === 'https:') ctaHref = u.href;
+          } catch { ctaHref = null; } // URL inválida: botão não aparece (hint no editor)
+        }
+        const ctaBg = popupPage.popupButtonColor ?? catalog.theme.accent;
+        const cm = ctaBg.replace('#', '');
+        const ctaLum = cm.length >= 6
+          ? (0.2126 * parseInt(cm.slice(0, 2), 16)
+            + 0.7152 * parseInt(cm.slice(2, 4), 16)
+            + 0.0722 * parseInt(cm.slice(4, 6), 16)) / 255
+          : 1;
+        const ctaStyle: React.CSSProperties = {
+          background: ctaBg,
+          color: popupPage.popupButtonTextColor ?? (ctaLum > 0.55 ? '#14100a' : '#fff'),
+        };
+        return (
+        <div
+          className={`popup-backdrop popup-fundo-${popupPage.popupBackdrop ?? 'escuro'}`}
+          onClick={() => setPopupPage(null)}>
           <div
-            className={`popup-janela popup-${popupPage.popupStyle ?? 'cartao'} popup-tam-${popupPage.popupSize ?? 'm'}`}
+            className={`popup-janela popup-${popupPage.popupStyle ?? 'cartao'} popup-tam-${popupPage.popupSize ?? 'm'}${popupPage.popupAnimation ? ` popup-anim-${popupPage.popupAnimation}` : ''}${imgPos === 'fundo' ? ' popup-com-fundo' : ''}`}
             role="dialog" aria-modal="true"
             aria-label={popupPage.popupTitle?.trim() || popupPage.title || 'Saiba mais'}
             style={{
-              background: popupPage.popupColor ?? catalog.theme.pageBg,
+              background: fundoJanela,
               color: popupPage.popupTextColor ?? catalog.theme.text,
               fontFamily: FONT_STACKS[catalog.theme.font] ?? FONT_STACKS.serif,
+              ...(imgPos === 'fundo' ? {
+                backgroundImage: `url(${popupPage.popupImage})`,
+                backgroundSize: 'cover', backgroundPosition: 'center',
+              } : {}),
             }}
             onClick={(e) => e.stopPropagation()}>
+            {imgPos === 'fundo' && (
+              // Véu na cor de fundo da janela (86% opaco, mais forte embaixo)
+              // para o texto continuar legível sobre a imagem.
+              <div className="popup-veu" aria-hidden
+                style={{ background: `linear-gradient(180deg, ${fundoJanela}cc, ${fundoJanela}f2)` }} />
+            )}
             <button type="button" ref={popupCloseRef} className="popup-fechar"
               aria-label="Fechar" title="Fechar"
               onClick={() => setPopupPage(null)}>×</button>
-            {(popupPage.popupTitle?.trim() || popupPage.title) && (
-              <h3>{popupPage.popupTitle?.trim() || popupPage.title}</h3>
-            )}
-            <div className="popup-corpo">
-              <Paragraphs text={popupPage.popupText?.trim() || popupPage.description || ''} />
+            <div className="popup-conteudo">
+              {imgPos === 'topo' && (
+                <img className="popup-img-topo" src={popupPage.popupImage} alt="" />
+              )}
+              {(popupPage.popupTitle?.trim() || popupPage.title) && (
+                <h3>{popupPage.popupTitle?.trim() || popupPage.title}</h3>
+              )}
+              <div className="popup-corpo">
+                <Paragraphs text={popupPage.popupText?.trim() || popupPage.description || ''} />
+              </div>
+              {ctaText && (ctaHref ? (
+                <a className="popup-cta" href={ctaHref} target="_blank" rel="noreferrer"
+                  style={ctaStyle}
+                  onClick={() => { if (ctaKind === 'whatsapp') onWhatsapp?.(popupPage); }}>
+                  {ctaText}
+                </a>
+              ) : ctaKind === 'whatsapp' ? (
+                // Sem número da loja: mostra o botão como no CTA da página,
+                // sem link (o editor avisa para preencher o WhatsApp).
+                <span className="popup-cta" style={ctaStyle}>{ctaText}</span>
+              ) : null)}
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
       {!compact && catalog.theme.floatingWhatsapp && wa && (
         <a className="wa-float" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer"
           onClick={() => onWhatsapp?.()} aria-label="Pedir pelo WhatsApp" title="Pedir pelo WhatsApp">
