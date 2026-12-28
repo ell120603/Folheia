@@ -1,6 +1,10 @@
 export type PageType = 'capa' | 'produto' | 'texto';
 export type BgMode = 'cor' | 'gradiente' | 'imagem';
-export type FontKind = 'serif' | 'sans' | 'display';
+export type FontKind = 'serif' | 'serif-moderna' | 'sans' | 'forte' | 'display' | 'manuscrita' | 'mono';
+export type SoundStyle = 'papel' | 'papel-suave' | 'cartolina' | 'vento' | 'clique' | 'sino' | 'nenhum';
+export type PageLayout = 'padrao' | 'foto-total' | 'dividido' | 'centralizado';
+export type FlipSpeed = 'lenta' | 'normal' | 'rapida';
+export type FlipStyle = '3d' | 'deslizar' | 'fade';
 export type CoverLayout = 'classica' | 'oferta' | 'foto-total' | 'minimalista';
 export type TitleSize = 'p' | 'm' | 'g';
 
@@ -25,9 +29,60 @@ export interface Theme {
   accent: string;
   text: string;
   font: FontKind;
+  priceColor?: string;
+  badgeColor?: string;
+  showPageNumbers?: boolean; // padrão: ligado
+  floatingWhatsapp?: boolean; // padrão: desligado (já há CTA nas páginas)
+  showIndex?: boolean; // padrão: ligado
+  defaultPageLayout?: PageLayout; // layout padrão das páginas de item novas
 }
 
-export interface Effects { sound: boolean; shine: boolean; shadow: boolean; zoom: boolean; }
+export interface Effects {
+  sound: boolean; shine: boolean; shadow: boolean; zoom: boolean;
+  soundStyle?: SoundStyle; // padrão 'papel'
+  volume?: number; // 0–100, padrão 70
+  shineSpeed?: 'lento' | 'normal' | 'rapido';
+  sparkles?: boolean; // partículas douradas na capa/contracapa
+  vignette?: boolean;
+  paperTexture?: boolean;
+  pageFrame?: boolean; // moldura nas páginas de item/texto
+  titleAnimation?: 'nenhum' | 'subir' | 'fade' | 'zoom';
+  flipSpeed?: FlipSpeed;
+  flipStyle?: FlipStyle;
+  ambientGlow?: 'nenhum' | 'dourado' | 'tema';
+  confettiOnOpen?: boolean; // padrão desligado
+  bookShadow?: 'suave' | 'normal' | 'forte';
+}
+
+export type ResolvedEffects = Required<Effects>;
+
+/** Preenche os padrões: catálogo antigo (só os 4 booleanos) abre igual. */
+export function resolveEffects(e: Effects): ResolvedEffects {
+  return {
+    soundStyle: 'papel', volume: 70, shineSpeed: 'normal', sparkles: false,
+    vignette: false, paperTexture: false, pageFrame: false,
+    titleAnimation: 'nenhum', flipSpeed: 'normal', flipStyle: '3d',
+    ambientGlow: 'nenhum', confettiOnOpen: false, bookShadow: 'normal',
+    ...e,
+  };
+}
+
+export const SOUND_STYLES: { id: SoundStyle; name: string; hint: string }[] = [
+  { id: 'papel', name: 'Papel', hint: 'Folha clássica de revista' },
+  { id: 'papel-suave', name: 'Papel suave', hint: 'Mais grave e curto' },
+  { id: 'cartolina', name: 'Cartolina', hint: 'Folha grossa, com corpo' },
+  { id: 'vento', name: 'Vento', hint: 'Whoosh longo e suave' },
+  { id: 'clique', name: 'Clique', hint: 'Clique curto e seco' },
+  { id: 'sino', name: 'Sino', hint: 'Toque cristalino, premium' },
+  { id: 'nenhum', name: 'Nenhum', hint: 'Virar em silêncio' },
+];
+
+export const PAGE_LAYOUTS: { id: PageLayout; name: string; hint: string }[] = [
+  { id: 'padrao', name: 'Padrão', hint: 'Foto em cima, informações embaixo' },
+  { id: 'foto-total', name: 'Foto total', hint: 'Foto cobre a página, texto sobreposto' },
+  { id: 'dividido', name: 'Dividido', hint: 'Foto numa metade, texto na outra' },
+  { id: 'centralizado', name: 'Centralizado', hint: 'Foto menor no centro, texto centralizado' },
+];
 
 export interface Page {
   id: string;
@@ -51,6 +106,8 @@ export interface Page {
   imageZoom?: number; // 1–2.5
   imagePosX?: number; // 0–100
   imagePosY?: number; // 0–100
+  pageLayout?: PageLayout; // só produto; ausente = padrão do tema/'padrao'
+  align?: 'esquerda' | 'centro'; // produto/texto
 }
 
 export interface Catalog {
@@ -63,6 +120,7 @@ export interface Catalog {
   theme: Theme;
   effects: Effects;
   whatsapp: string;
+  promoNote?: string; // ex.: "Promoção válida até 30/11" — rodapé das páginas de item
   pages: Page[];
   createdAt: string;
   updatedAt: string;
@@ -117,7 +175,21 @@ export const THEME_PRESETS: ThemePreset[] = [
 ];
 
 export const FONT_STACKS: Record<FontKind, string> = {
-  serif: 'Georgia, "Times New Roman", serif',
+  serif: 'Georgia, "Times New Roman", Times, serif',
+  'serif-moderna': '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
   sans: '"Segoe UI", system-ui, -apple-system, Arial, sans-serif',
+  forte: '"Arial Black", "Segoe UI", system-ui, Arial, sans-serif',
   display: '"Playfair Display", Georgia, "Times New Roman", serif',
+  manuscrita: '"Segoe Script", "Brush Script MT", "Apple Chancery", cursive',
+  mono: '"Cascadia Mono", Consolas, "Courier New", monospace',
 };
+
+export const FONT_OPTIONS: { id: FontKind; name: string }[] = [
+  { id: 'serif', name: 'Serifada clássica' },
+  { id: 'serif-moderna', name: 'Serifada moderna' },
+  { id: 'sans', name: 'Sem serifa limpa' },
+  { id: 'forte', name: 'Sem serifa forte' },
+  { id: 'display', name: 'Display elegante' },
+  { id: 'manuscrita', name: 'Manuscrita elegante' },
+  { id: 'mono', name: 'Mono (máquina de escrever)' },
+];

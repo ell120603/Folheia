@@ -4,7 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import Book from '@/components/Book';
-import { Catalog, COVER_LAYOUTS, CoverLayout, Page, SIZE_PRESETS, THEME_PRESETS, TitleSize } from '@/lib/types';
+import {
+  Catalog, COVER_LAYOUTS, CoverLayout, FONT_OPTIONS, FlipSpeed, FlipStyle,
+  PAGE_LAYOUTS, Page, PageLayout, SIZE_PRESETS, SOUND_STYLES, SoundStyle,
+  THEME_PRESETS, TitleSize, resolveEffects,
+} from '@/lib/types';
+import { playPageSound } from '@/lib/sound';
 import { loadCatalogs, newPage, slugify, upsertCatalog } from '@/lib/store';
 import { fitImageToSize, measureImage, processUpload } from '@/lib/image';
 
@@ -90,11 +95,29 @@ export default function Editor() {
   function addPage(type: Page['type']) {
     if (!catalog) return;
     const p = newPage(type);
+    if (type === 'produto' && catalog.theme.defaultPageLayout) {
+      p.pageLayout = catalog.theme.defaultPageLayout;
+    }
     const idx = catalog.pages.findIndex((x) => x.id === selectedId);
     const pages = [...catalog.pages];
     pages.splice(idx >= 0 ? idx + 1 : pages.length, 0, p);
     setCatalog({ ...catalog, pages });
     setSelectedId(p.id);
+  }
+
+  function duplicatePage(id: string) {
+    if (!catalog) return;
+    const idx = catalog.pages.findIndex((x) => x.id === id);
+    if (idx < 0) return;
+    const copy: Page = {
+      ...catalog.pages[idx],
+      id: `${catalog.pages[idx].id}-copia-${Date.now().toString(36)}`,
+      title: catalog.pages[idx].title ? `${catalog.pages[idx].title} (cópia)` : catalog.pages[idx].title,
+    };
+    const pages = [...catalog.pages];
+    pages.splice(idx + 1, 0, copy);
+    setCatalog({ ...catalog, pages });
+    setSelectedId(copy.id);
   }
 
   function removePage(id: string) {
@@ -172,6 +195,7 @@ export default function Editor() {
         : 'medindo…')
     : null;
 
+  const fx = resolveEffects(catalog.effects);
   const sizeValue = SIZE_PRESETS.findIndex((s) => s.w === catalog.size.w && s.h === catalog.size.h);
 
   return (
@@ -210,6 +234,8 @@ export default function Editor() {
                 onClick={(e) => { e.stopPropagation(); movePage(p.id, -1); }}>↑</button>
               <button type="button" className="mini-btn" title="Descer"
                 onClick={(e) => { e.stopPropagation(); movePage(p.id, 1); }}>↓</button>
+              <button type="button" className="mini-btn" title="Duplicar página"
+                onClick={(e) => { e.stopPropagation(); duplicatePage(p.id); }}>⧉</button>
               <button type="button" className="mini-btn" title="Remover"
                 onClick={(e) => { e.stopPropagation(); removePage(p.id); }}>✕</button>
             </div>
@@ -240,9 +266,73 @@ export default function Editor() {
                   <textarea value={page.description}
                     onChange={(e) => updatePage({ description: e.target.value })} />
                 </div>
-                {page.type === 'capa' && (
+                {page.type === 'produto' && (
+                  <div className="field">
+                    <label>Layout da página de item</label>
+                    <div className="choice-grid">
+                      {PAGE_LAYOUTS.map((l) => (
+                        <button key={l.id} type="button"
+                          className={`choice${(page.pageLayout ?? catalog.theme.defaultPageLayout ?? 'padrao') === l.id ? ' selected' : ''}`}
+                          onClick={() => updatePage({ pageLayout: l.id as PageLayout })}>
+                          <b>{l.name}</b><span>{l.hint}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {(page.type === 'produto' || page.type === 'texto') && (
+                  <div className="field">
+                    <label>Alinhamento do texto</label>
+                    <div className="choice-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
+                      {([['esquerda', 'À esquerda'], ['centro', 'Centralizado']] as const).map(([v, name]) => (
+                        <button key={v} type="button"
+                          className={`choice${(page.align ?? (page.type === 'texto' || (page.pageLayout ?? catalog.theme.defaultPageLayout) === 'centralizado' ? 'centro' : 'esquerda')) === v ? ' selected' : ''}`}
+                          onClick={() => updatePage({ align: v })}>
+                          <b>{name}</b>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {page.type === 'produto' && (
                   <>
+                    <div className="row-2">
+                      <div className="field">
+                        <label>Preço “de” (opcional)</label>
+                        <input type="text" value={page.priceFrom ?? ''} placeholder="R$ 100,00"
+                          onChange={(e) => updatePage({ priceFrom: e.target.value })} />
+                      </div>
+                      <div className="field">
+                        <label>Preço “por” (opcional)</label>
+                        <input type="text" value={page.price ?? ''} placeholder="R$ 79,90"
+                          onChange={(e) => updatePage({ price: e.target.value })} />
+                      </div>
+                    </div>
                     <div className="field">
+                      <label>Etiqueta / badge (opcional)</label>
+                      <input type="text" value={page.badge ?? ''}
+                        placeholder="Ex.: Oferta, P · M · G, Serve 2 pessoas, Com agendamento"
+                        onChange={(e) => updatePage({ badge: e.target.value })} />
+                    </div>
+                  </>
+                )}
+                {(page.type === 'texto' || page.type === 'produto') && (
+                  <div className="field">
+                    <label>Texto do botão de WhatsApp (opcional)</label>
+                    <input type="text" value={page.ctaLabel ?? ''}
+                      placeholder="Ex.: Pedir pelo WhatsApp / Pedir orçamento"
+                      onChange={(e) => updatePage({ ctaLabel: e.target.value })} />
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {page && page.type === 'capa' && (
+            <div className="panel">
+              <h3>Capa</h3>
+              <div className="form-grid">
+                                    <div className="field">
                       <label>Layout da capa</label>
                       <div className="choice-grid">
                         {COVER_LAYOUTS.map((l) => (
@@ -290,9 +380,14 @@ export default function Editor() {
                         </div>
                       </div>
                     </div>
-                  </>
-                )}
+              </div>
+            </div>
+          )}
 
+          {page && (
+            <div className="panel">
+              <h3>Envio de foto</h3>
+              <div className="form-grid">
                 <div className="upload-box">
                   <div className="field">
                     <label>Foto {page.type === 'capa' ? '(logo ou imagem da capa)' : page.type === 'texto' ? '(imagem da contracapa, opcional)' : ''}</label>
@@ -398,36 +493,6 @@ export default function Editor() {
                     </button>
                   </div>
                 </div>
-                {page.type === 'produto' && (
-                  <>
-                    <div className="row-2">
-                      <div className="field">
-                        <label>Preço “de” (opcional)</label>
-                        <input type="text" value={page.priceFrom ?? ''} placeholder="R$ 100,00"
-                          onChange={(e) => updatePage({ priceFrom: e.target.value })} />
-                      </div>
-                      <div className="field">
-                        <label>Preço “por” (opcional)</label>
-                        <input type="text" value={page.price ?? ''} placeholder="R$ 79,90"
-                          onChange={(e) => updatePage({ price: e.target.value })} />
-                      </div>
-                    </div>
-                    <div className="field">
-                      <label>Etiqueta / badge (opcional)</label>
-                      <input type="text" value={page.badge ?? ''}
-                        placeholder="Ex.: Oferta, P · M · G, Serve 2 pessoas, Com agendamento"
-                        onChange={(e) => updatePage({ badge: e.target.value })} />
-                    </div>
-                  </>
-                )}
-                {(page.type === 'texto' || page.type === 'produto') && (
-                  <div className="field">
-                    <label>Texto do botão de WhatsApp (opcional)</label>
-                    <input type="text" value={page.ctaLabel ?? ''}
-                      placeholder="Ex.: Pedir pelo WhatsApp / Pedir orçamento"
-                      onChange={(e) => updatePage({ ctaLabel: e.target.value })} />
-                  </div>
-                )}
               </div>
             </div>
           )}
@@ -446,6 +511,13 @@ export default function Editor() {
                   <input type="text" value={catalog.subtitle}
                     onChange={(e) => update({ subtitle: e.target.value })} />
                 </div>
+              </div>
+              <div className="field">
+                <label>Validade / observação da promoção (opcional)</label>
+                <input type="text" value={catalog.promoNote ?? ''}
+                  placeholder="Ex.: Promoção válida até 30/11 · pix, dinheiro ou cartão"
+                  onChange={(e) => update({ promoNote: e.target.value })} />
+                <span className="hint">Aparece no rodapé de cada página de item.</span>
               </div>
               <div className="row-2">
                 <div className="field">
@@ -586,28 +658,177 @@ export default function Editor() {
                 <div className="field"><label>Fonte</label>
                   <select value={catalog.theme.font}
                     onChange={(e) => updateTheme({ font: e.target.value as Catalog['theme']['font'] })}>
-                    <option value="serif">Serifada clássica</option>
-                    <option value="sans">Moderna sem serifa</option>
-                    <option value="display">Display elegante</option>
+                    {FONT_OPTIONS.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
                   </select></div>
+                <div className="field"><label>Cor do preço</label>
+                  <div className="color-row">
+                    <input type="color" value={catalog.theme.priceColor ?? '#b3261e'}
+                      onChange={(e) => updateTheme({ priceColor: e.target.value })} />
+                    <span>{catalog.theme.priceColor ?? 'vermelho padrão'}</span>
+                    {catalog.theme.priceColor && (
+                      <button type="button" className="btn btn-small"
+                        onClick={() => updateTheme({ priceColor: undefined })}>Padrão</button>
+                    )}
+                  </div></div>
+                <div className="field"><label>Cor da etiqueta</label>
+                  <div className="color-row">
+                    <input type="color" value={catalog.theme.badgeColor ?? catalog.theme.accent}
+                      onChange={(e) => updateTheme({ badgeColor: e.target.value })} />
+                    <span>{catalog.theme.badgeColor ?? 'cor de destaque'}</span>
+                    {catalog.theme.badgeColor && (
+                      <button type="button" className="btn btn-small"
+                        onClick={() => updateTheme({ badgeColor: undefined })}>Padrão</button>
+                    )}
+                  </div></div>
+                <div className="field"><label>Layout padrão das páginas de item</label>
+                  <select value={catalog.theme.defaultPageLayout ?? 'padrao'}
+                    onChange={(e) => updateTheme({ defaultPageLayout: e.target.value as PageLayout })}>
+                    {PAGE_LAYOUTS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                  </select>
+                  <span className="hint">Vale para itens novos e para itens sem layout próprio.</span></div>
               </div>
+              <label className="switch-row">
+                <span>Número da página<small>Mostra o número no canto de cada página</small></span>
+                <input type="checkbox" checked={catalog.theme.showPageNumbers ?? true}
+                  onChange={(e) => updateTheme({ showPageNumbers: e.target.checked })} />
+              </label>
+              <label className="switch-row">
+                <span>Índice no catálogo público<small>Lista de páginas clicável para pular direto ao item</small></span>
+                <input type="checkbox" checked={catalog.theme.showIndex ?? true}
+                  onChange={(e) => updateTheme({ showIndex: e.target.checked })} />
+              </label>
+              <label className="switch-row">
+                <span>Botão flutuante de WhatsApp<small>Botão fixo no canto do catálogo público (além dos botões das páginas)</small></span>
+                <input type="checkbox" checked={catalog.theme.floatingWhatsapp ?? false}
+                  onChange={(e) => updateTheme({ floatingWhatsapp: e.target.checked })} />
+              </label>
             </div>
           </div>
 
           <div className="panel">
+            <h3>Sons</h3>
+            <label className="switch-row">
+              <span>Som ao virar a página<small>Sintetizado no navegador, sem arquivo</small></span>
+              <input type="checkbox" checked={fx.sound}
+                onChange={(e) => updateEffects({ sound: e.target.checked })} />
+            </label>
+            <div className="field" style={{ marginTop: 12 }}>
+              <label>Estilo do som — toque em Ouvir para testar</label>
+              <div className="sound-grid">
+                {SOUND_STYLES.map((st) => (
+                  <div className="sound-row" key={st.id}>
+                    <button type="button"
+                      className={`choice${fx.soundStyle === st.id ? ' selected' : ''}`}
+                      onClick={() => updateEffects({ soundStyle: st.id as SoundStyle, sound: st.id !== 'nenhum' ? true : fx.sound })}>
+                      <b>{st.name}</b><span>{st.hint}</span>
+                    </button>
+                    {st.id !== 'nenhum' && (
+                      <button type="button" className="btn btn-small"
+                        onClick={() => playPageSound(st.id, fx.volume, fx.flipSpeed === 'lenta' ? 1500 / 1100 : fx.flipSpeed === 'rapida' ? 650 / 1100 : 1)}>
+                        ▶ Ouvir
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="slider-row" style={{ marginTop: 14 }}>
+              <label>Volume <b>{fx.volume}%</b></label>
+              <input type="range" min={0} max={100} step={1} value={fx.volume}
+                onChange={(e) => updateEffects({ volume: Number(e.target.value) })} />
+            </div>
+            <span className="hint">A duração do som acompanha a velocidade da virada, nos Efeitos abaixo.</span>
+          </div>
+
+          <div className="panel">
             <h3>Efeitos</h3>
+            <label className="switch-row">
+              <span>Brilho na capa<small>Faixa de luz varrendo a capa e a contracapa</small></span>
+              <input type="checkbox" checked={fx.shine}
+                onChange={(e) => updateEffects({ shine: e.target.checked })} />
+            </label>
+            {fx.shine && (
+              <div className="field" style={{ margin: '10px 0' }}>
+                <label>Velocidade do brilho</label>
+                <div className="choice-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+                  {([['lento', 'Lento'], ['normal', 'Normal'], ['rapido', 'Rápido']] as const).map(([v, name]) => (
+                    <button key={v} type="button"
+                      className={`choice${fx.shineSpeed === v ? ' selected' : ''}`}
+                      onClick={() => updateEffects({ shineSpeed: v })}><b>{name}</b></button>
+                  ))}
+                </div>
+              </div>
+            )}
             {([
-              ['sound', 'Som ao virar a página', 'Som de papel gerado no navegador'],
-              ['shine', 'Brilho na capa', 'Faixa de luz varrendo a capa e a contracapa'],
+              ['sparkles', 'Partículas douradas', 'Pontinhos de luz subindo na capa e na contracapa'],
+              ['vignette', 'Vinheta', 'Cantos das páginas levemente escurecidos'],
+              ['paperTexture', 'Textura de papel', 'Grão sutil de papel sobre as páginas'],
+              ['pageFrame', 'Moldura nas páginas', 'Moldura fina na cor de destaque em itens e texto'],
               ['shadow', 'Sombra na dobra', 'Sombra perto da lombada e durante a virada'],
               ['zoom', 'Zoom na foto', 'A foto aproxima devagar ao passar o mouse'],
+              ['confettiOnOpen', 'Confete ao abrir', 'Confete discreto na primeira abertura do link público'],
             ] as const).map(([key, name, hint]) => (
               <label className="switch-row" key={key}>
                 <span>{name}<small>{hint}</small></span>
-                <input type="checkbox" checked={catalog.effects[key]}
+                <input type="checkbox" checked={fx[key]}
                   onChange={(e) => updateEffects({ [key]: e.target.checked })} />
               </label>
             ))}
+            <div className="form-grid" style={{ marginTop: 14 }}>
+              <div className="field">
+                <label>Animação do título da capa</label>
+                <div className="choice-grid">
+                  {([['nenhum', 'Nenhuma'], ['subir', 'Subir'], ['fade', 'Aparecer'], ['zoom', 'Zoom']] as const).map(([v, name]) => (
+                    <button key={v} type="button"
+                      className={`choice${fx.titleAnimation === v ? ' selected' : ''}`}
+                      onClick={() => updateEffects({ titleAnimation: v })}><b>{name}</b></button>
+                  ))}
+                </div>
+              </div>
+              <div className="field">
+                <label>Velocidade da virada</label>
+                <div className="choice-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+                  {([['lenta', 'Lenta'], ['normal', 'Normal'], ['rapida', 'Rápida']] as [FlipSpeed, string][]).map(([v, name]) => (
+                    <button key={v} type="button"
+                      className={`choice${fx.flipSpeed === v ? ' selected' : ''}`}
+                      onClick={() => updateEffects({ flipSpeed: v })}><b>{name}</b></button>
+                  ))}
+                </div>
+              </div>
+              <div className="field">
+                <label>Estilo da virada</label>
+                <div className="choice-grid">
+                  {([['3d', 'Livro 3D', 'Folha virando, duas páginas no desktop'],
+                     ['deslizar', 'Deslizar', 'Uma página por vez, deslizando'],
+                     ['fade', 'Fade', 'Uma página por vez, aparecendo']] as [FlipStyle, string, string][]).map(([v, name, hint]) => (
+                    <button key={v} type="button"
+                      className={`choice${fx.flipStyle === v ? ' selected' : ''}`}
+                      onClick={() => updateEffects({ flipStyle: v })}><b>{name}</b><span>{hint}</span></button>
+                  ))}
+                </div>
+                <span className="hint">Deslizar e fade mostram uma página por vez, também no desktop.</span>
+              </div>
+              <div className="field">
+                <label>Brilho atrás do livro (link público)</label>
+                <div className="choice-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+                  {([['nenhum', 'Nenhum'], ['dourado', 'Dourado'], ['tema', 'Cor do tema']] as const).map(([v, name]) => (
+                    <button key={v} type="button"
+                      className={`choice${fx.ambientGlow === v ? ' selected' : ''}`}
+                      onClick={() => updateEffects({ ambientGlow: v })}><b>{name}</b></button>
+                  ))}
+                </div>
+              </div>
+              <div className="field">
+                <label>Sombra do livro</label>
+                <div className="choice-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+                  {([['suave', 'Suave'], ['normal', 'Normal'], ['forte', 'Forte']] as const).map(([v, name]) => (
+                    <button key={v} type="button"
+                      className={`choice${fx.bookShadow === v ? ' selected' : ''}`}
+                      onClick={() => updateEffects({ bookShadow: v })}><b>{name}</b></button>
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
 
           <button type="button" className="btn" style={{ marginTop: 14 }} onClick={() => router.push('/')}>

@@ -100,7 +100,7 @@ export function newPage(type: Page['type']): Page {
     };
   }
   return {
-    id: uid(), type, title: 'Nome do produto',
+    id: uid(), type, title: 'Nome do produto', pageLayout: 'padrao',
     description: 'Descrição curta do produto, condições da oferta etc.',
     imageMode: 'contain', priceFrom: 'R$ 100,00', price: 'R$ 79,90', badge: '',
   };
@@ -127,7 +127,12 @@ function seedCatalog(): Catalog {
     status: 'publicado',
     size: { label: '800 × 1000 · 4:5 (padrão)', w: 800, h: 1000 },
     theme: { ...THEME_PRESETS[0].theme },
-    effects: { sound: true, shine: true, shadow: true, zoom: true },
+    effects: {
+      sound: true, shine: true, shadow: true, zoom: true,
+      soundStyle: 'papel', volume: 70, sparkles: true, ambientGlow: 'dourado',
+      titleAnimation: 'subir',
+    },
+    promoNote: 'Promoção válida para pix, dinheiro ou cartão · 24 a 30/11/2026',
     whatsapp: '',
     createdAt: now,
     updatedAt: now,

@@ -43,7 +43,9 @@ npm run start
 - **`/novo` — Criar catálogo:** escolha o **segmento do negócio** (Beleza &
   cosméticos, Moda & acessórios, Comida & delivery, Joias & relógios, Casa &
   móveis, Serviços ou Genérico) e receba tema e páginas de exemplo coerentes —
-  é só ponto de partida, tudo muda depois. Também escolhe título, subtítulo,
+  é só ponto de partida, tudo muda depois. Na seção **Personalizar** já dá
+  para escolher som (com botão Ouvir), efeitos, velocidade/estilo de virada e
+  layout padrão das páginas de item. Também escolhe título, subtítulo,
   **tamanho da página** (800×1000 4:5, 1080×1350, 1080×1080, 1080×1920,
   A4, horizontal ou personalizado) e tema de cores inicial.
 - **`/editar/[id]` — Editor:** lista de páginas (capa, item, texto/contracapa)
@@ -57,13 +59,42 @@ npm run start
   cor), com zoom e posição que **reenquadram a foto já enviada ao vivo**, sem
   reenviar, e dimensões da foto × página sempre visíveis; painel de
   tema (fundo em cor sólida, gradiente ou imagem própria, cores, fonte);
-  painel de **efeitos** (som ao virar, brilho na capa, sombra na dobra, zoom
-  na foto); tamanho, slug do link e WhatsApp; **prévia ao vivo** do livro ao
-  lado; salvamento automático.
+  painéis de **sons** e **efeitos** (abaixo); tamanho, slug do link,
+  WhatsApp e validade da promoção; **prévia ao vivo** do livro ao lado;
+  salvamento automático. Páginas podem ser **duplicadas** com um clique.
 - **`/c/[slug]` — Catálogo público:** o livro folheável que o cliente vê.
   Vira clicando, com botões, setas do teclado ou deslizando o dedo no celular
-  (no celular vira página única). Registra 1 visualização por sessão e conta
+  (no celular vira página única). Tem **índice clicável** das páginas e botão
+  flutuante de WhatsApp opcional. Registra 1 visualização por sessão e conta
   os cliques no botão de WhatsApp.
+
+### Sons de virar página
+
+Sete opções sintetizadas no navegador (WebAudio, sem arquivo): **papel**,
+**papel suave**, **cartolina**, **vento**, **clique**, **sino** (toque
+cristalino) e **nenhum** — com volume 0–100, botão **Ouvir** para testar na
+criação e no editor, e duração que acompanha a velocidade da virada.
+
+### Efeitos especiais
+
+Brilho na capa (lento/normal/rápido), **partículas douradas** subindo na capa
+e contracapa, **vinheta**, **textura de papel**, **moldura** nas páginas,
+animação do título da capa (subir/aparecer/zoom), velocidade da virada
+(lenta/normal/rápida), estilo de virada (**livro 3D**, **deslizar** ou
+**fade** — estes dois mostram uma página por vez), brilho atrás do livro no
+link público, **confete** discreto ao abrir (desligado por padrão), sombra do
+livro (suave/normal/forte), sombra na dobra e zoom na foto. Tudo ligável por
+catálogo; quem prefere menos movimento no sistema
+(`prefers-reduced-motion`) não vê partículas nem confete.
+
+### Edição no máximo
+
+Layouts de página de item (**padrão**, **foto total**, **dividido**,
+**centralizado**), alinhamento do texto por página, cor do preço e da
+etiqueta, mostrar/ocultar número da página, índice e WhatsApp flutuante no
+público, 7 fontes do sistema (serifada clássica/moderna, sem serifa
+limpa/forte, display, manuscrita, mono), duplicar página e campo de
+**validade da promoção** no rodapé dos itens.
 
 Temas prontos: Preto & Ouro, Branco clean, Rosa beauty, Verde natural, Azul
 confiança, Vermelho apetite e Grafite urbano — e qualquer cor pode ser
@@ -113,11 +144,12 @@ lib/
   types.ts            modelo de dados, tamanhos e temas preset
   templates.ts        modelos iniciais por segmento
   store.ts            persistência (localStorage hoje, Supabase amanhã)
-  sound.ts            som de papel (WebAudio)
+  sound.ts            sons de virar página (WebAudio sintetizado)
   image.ts            upload: ajuste ao tamanho, remover fundo branco, medir
 docs/
   ARQUITETURA.md      fase 2: schema do banco e o que muda no código
   DEPLOY.md           opções free/quase free, passo a passo
+  TESTE.md            roteiro de teste manual no PC
 ```
 
 ## Roadmap

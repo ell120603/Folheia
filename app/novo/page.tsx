@@ -3,7 +3,11 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Catalog, COVER_LAYOUTS, CoverLayout, SIZE_PRESETS, THEME_PRESETS } from '@/lib/types';
+import {
+  Catalog, COVER_LAYOUTS, CoverLayout, Effects, FlipSpeed, FlipStyle,
+  PAGE_LAYOUTS, PageLayout, SIZE_PRESETS, SOUND_STYLES, SoundStyle, THEME_PRESETS,
+} from '@/lib/types';
+import { playPageSound } from '@/lib/sound';
 import { loadCatalogs, uid, uniqueSlug, upsertCatalog } from '@/lib/store';
 import { SEGMENTS, templateTheme } from '@/lib/templates';
 
@@ -20,6 +24,15 @@ export default function NovoCatalogo() {
   const [themeName, setThemeName] = useState<string | null>(null); // null = tema do modelo
   const [coverLayout, setCoverLayout] = useState<CoverLayout>('classica');
   const [offerText, setOfferText] = useState('');
+  const [soundStyle, setSoundStyle] = useState<SoundStyle>('papel');
+  const [volume, setVolume] = useState(70);
+  const [shine, setShine] = useState(true);
+  const [sparkles, setSparkles] = useState(false);
+  const [vignette, setVignette] = useState(false);
+  const [paperTexture, setPaperTexture] = useState(false);
+  const [flipSpeed, setFlipSpeed] = useState<FlipSpeed>('normal');
+  const [flipStyle, setFlipStyle] = useState<FlipStyle>('3d');
+  const [itemLayout, setItemLayout] = useState<PageLayout>('padrao');
 
   const effectiveThemeName = themeName ?? segment.themeName;
 
@@ -42,15 +55,21 @@ export default function NovoCatalogo() {
       subtitle: subtitle.trim() || segment.exampleSubtitle,
       status: 'rascunho',
       size,
-      theme: themePreset ? { ...themePreset.theme } : templateTheme(segment),
-      effects: { sound: true, shine: true, shadow: true, zoom: true },
+      theme: { ...(themePreset ? { ...themePreset.theme } : templateTheme(segment)), defaultPageLayout: itemLayout },
+      effects: {
+        sound: soundStyle !== 'nenhum', shine, shadow: true, zoom: true,
+        soundStyle, volume, sparkles, vignette, paperTexture, flipSpeed, flipStyle,
+      } satisfies Effects,
       whatsapp: '',
-      pages: segment.pages().map((p, i) => (i === 0 && p.type === 'capa'
-        ? {
-          ...p, coverLayout,
-          offerText: coverLayout === 'oferta' ? (offerText.trim() || 'OFERTA ESPECIAL') : p.offerText,
+      pages: segment.pages().map((p, i) => {
+        if (i === 0 && p.type === 'capa') {
+          return {
+            ...p, coverLayout,
+            offerText: coverLayout === 'oferta' ? (offerText.trim() || 'OFERTA ESPECIAL') : p.offerText,
+          };
         }
-        : p)),
+        return p.type === 'produto' ? { ...p, pageLayout: itemLayout } : p;
+      }),
       createdAt: now,
       updatedAt: now,
     };
@@ -175,6 +194,85 @@ export default function NovoCatalogo() {
             editor) — foto que já vem com fundo próprio é para o modo “foto na página toda”.
           </span>
         </div>
+
+        <details className="personalizar">
+          <summary>Personalizar sons, efeitos e páginas</summary>
+          <div className="form-grid">
+            <div className="field">
+              <label>Som ao virar a página — toque em Ouvir para testar</label>
+              <div className="sound-grid">
+                {SOUND_STYLES.map((st) => (
+                  <div className="sound-row" key={st.id}>
+                    <button type="button"
+                      className={`choice${soundStyle === st.id ? ' selected' : ''}`}
+                      onClick={() => setSoundStyle(st.id)}>
+                      <b>{st.name}</b><span>{st.hint}</span>
+                    </button>
+                    {st.id !== 'nenhum' && (
+                      <button type="button" className="btn btn-small"
+                        onClick={() => playPageSound(st.id, volume)}>
+                        ▶ Ouvir
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="slider-row">
+              <label>Volume do som <b>{volume}%</b></label>
+              <input type="range" min={0} max={100} step={1} value={volume}
+                onChange={(e) => setVolume(Number(e.target.value))} />
+            </div>
+            {([
+              [shine, setShine, 'Brilho na capa', 'Faixa de luz varrendo a capa'],
+              [sparkles, setSparkles, 'Partículas douradas', 'Pontinhos de luz subindo na capa'],
+              [vignette, setVignette, 'Vinheta', 'Cantos das páginas levemente escurecidos'],
+              [paperTexture, setPaperTexture, 'Textura de papel', 'Grão sutil de papel nas páginas'],
+            ] as const).map(([value, setter, name, hint]) => (
+              <label className="switch-row" key={name}>
+                <span>{name}<small>{hint}</small></span>
+                <input type="checkbox" checked={value}
+                  onChange={(e) => setter(e.target.checked)} />
+              </label>
+            ))}
+            <div className="row-2">
+              <div className="field">
+                <label>Velocidade da virada</label>
+                <div className="choice-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+                  {([['lenta', 'Lenta'], ['normal', 'Normal'], ['rapida', 'Rápida']] as [FlipSpeed, string][]).map(([v, name]) => (
+                    <button key={v} type="button"
+                      className={`choice${flipSpeed === v ? ' selected' : ''}`}
+                      onClick={() => setFlipSpeed(v)}><b>{name}</b></button>
+                  ))}
+                </div>
+              </div>
+              <div className="field">
+                <label>Estilo da virada</label>
+                <div className="choice-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+                  {([['3d', 'Livro 3D'], ['deslizar', 'Deslizar'], ['fade', 'Fade']] as [FlipStyle, string][]).map(([v, name]) => (
+                    <button key={v} type="button"
+                      className={`choice${flipStyle === v ? ' selected' : ''}`}
+                      onClick={() => setFlipStyle(v)}><b>{name}</b></button>
+                  ))}
+                </div>
+                <span className="hint">Deslizar e fade mostram uma página por vez.</span>
+              </div>
+            </div>
+            <div className="field">
+              <label>Layout padrão das páginas de item</label>
+              <div className="choice-grid">
+                {PAGE_LAYOUTS.map((l) => (
+                  <button key={l.id} type="button"
+                    className={`choice${itemLayout === l.id ? ' selected' : ''}`}
+                    onClick={() => setItemLayout(l.id)}>
+                    <b>{l.name}</b><span>{l.hint}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <span className="hint">Tudo isso continua editável depois, no editor.</span>
+          </div>
+        </details>
 
         <div>
           <button type="button" className="btn btn-primary" onClick={create} style={{ padding: '13px 26px', fontSize: 15 }}>
