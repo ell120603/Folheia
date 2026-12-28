@@ -2,7 +2,11 @@ export type PageType = 'capa' | 'produto' | 'texto';
 export type BgMode = 'cor' | 'gradiente' | 'imagem';
 export type FontKind = 'serif' | 'serif-moderna' | 'sans' | 'forte' | 'display' | 'manuscrita' | 'mono';
 export type SoundStyle = 'papel' | 'papel-suave' | 'cartolina' | 'vento' | 'clique' | 'sino' | 'nenhum';
-export type PageLayout = 'padrao' | 'foto-total' | 'dividido' | 'centralizado';
+export type PageLayout = 'padrao' | 'foto-total' | 'dividido' | 'centralizado' | 'informativo';
+export type TextPosition = 'topo' | 'centro' | 'baixo';
+export type ExtraPosition = 'topo-esquerda' | 'topo-direita' | 'baixo-esquerda' | 'baixo-direita' | 'centro';
+export type ExtraStyle = 'selo' | 'faixa' | 'simples';
+export type TextLayout = 'centralizado' | 'topo' | 'foto-topo';
 export type FlipSpeed = 'lenta' | 'normal' | 'rapida';
 export type FlipStyle = '3d' | 'deslizar' | 'fade';
 export type CoverLayout = 'classica' | 'oferta' | 'foto-total' | 'minimalista';
@@ -82,6 +86,33 @@ export const PAGE_LAYOUTS: { id: PageLayout; name: string; hint: string }[] = [
   { id: 'foto-total', name: 'Foto total', hint: 'Foto cobre a página, texto sobreposto' },
   { id: 'dividido', name: 'Dividido', hint: 'Foto numa metade, texto na outra' },
   { id: 'centralizado', name: 'Centralizado', hint: 'Foto menor no centro, texto centralizado' },
+  { id: 'informativo', name: 'Informativo', hint: 'Foto menor no topo e texto longo com rolagem' },
+];
+
+export const TEXT_POSITIONS: { id: TextPosition; name: string }[] = [
+  { id: 'topo', name: 'No topo' },
+  { id: 'centro', name: 'No centro' },
+  { id: 'baixo', name: 'Embaixo' },
+];
+
+export const EXTRA_POSITIONS: { id: ExtraPosition; name: string }[] = [
+  { id: 'topo-esquerda', name: 'Topo esquerdo' },
+  { id: 'topo-direita', name: 'Topo direito' },
+  { id: 'baixo-esquerda', name: 'Baixo esquerdo' },
+  { id: 'baixo-direita', name: 'Baixo direito' },
+  { id: 'centro', name: 'Centro' },
+];
+
+export const EXTRA_STYLES: { id: ExtraStyle; name: string; hint: string }[] = [
+  { id: 'selo', name: 'Selo', hint: 'Etiqueta arredondada sobre a página' },
+  { id: 'faixa', name: 'Faixa', hint: 'Barra de ponta a ponta' },
+  { id: 'simples', name: 'Simples', hint: 'Só o texto, sem fundo' },
+];
+
+export const TEXT_LAYOUTS: { id: TextLayout; name: string; hint: string }[] = [
+  { id: 'centralizado', name: 'Centralizado', hint: 'Título e texto no meio da página' },
+  { id: 'topo', name: 'A partir do topo', hint: 'Para texto longo, como uma página de revista' },
+  { id: 'foto-topo', name: 'Foto no topo', hint: 'Imagem em cima, texto embaixo' },
 ];
 
 export interface Page {
@@ -108,6 +139,15 @@ export interface Page {
   imagePosY?: number; // 0–100
   pageLayout?: PageLayout; // só produto; ausente = padrão do tema/'padrao'
   align?: 'esquerda' | 'centro'; // produto/texto
+  // Texto livre/informativo (ausente = comportamento atual de cada layout)
+  textPosition?: TextPosition; // onde fica o bloco principal de texto
+  extraText?: string; // bloco solto sobre a página, ex.: "NOVO"
+  extraPosition?: ExtraPosition; // padrão 'topo-direita'
+  extraStyle?: ExtraStyle; // padrão 'selo'
+  extraColor?: string; // fundo do selo/faixa ou cor do texto no simples
+  textSize?: TitleSize; // tamanho do corpo do texto; padrão 'm'
+  textColumns?: 1 | 2; // duas colunas só em página larga; padrão 1
+  textLayout?: TextLayout; // só texto; padrão 'centralizado'
 }
 
 export interface Catalog {

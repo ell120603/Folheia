@@ -31,6 +31,65 @@ function themeBackground(catalog: Catalog): string {
   return t.bg;
 }
 
+/** Cor de texto legível sobre o fundo do tema (tema claro pede texto escuro). */
+function textOnTheme(catalog: Catalog): string {
+  const t = catalog.theme;
+  if (t.bgMode === 'imagem') return '#fff';
+  const ref = t.bgMode === 'gradiente' ? t.gradientFrom : t.bg;
+  const m = ref.replace('#', '');
+  if (m.length < 6) return '#fff';
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(m.slice(i, i + 2), 16));
+  const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  return lum > 0.62 ? t.text : '#fff';
+}
+
+/** Descrição com parágrafos: cada quebra de linha vira um parágrafo. */
+function Paragraphs({ text }: { text: string }) {
+  const parts = text.split(/\n+/).map((x) => x.trim()).filter(Boolean);
+  return <>{parts.map((part, i) => <p key={i}>{part}</p>)}</>;
+}
+
+/** Corpo de texto longo: parágrafos, tamanho, colunas e rolagem interna. */
+function CorpoTexto({ page }: { page: Page }) {
+  const parts = page.description.split(/\n+/).map((x) => x.trim()).filter(Boolean);
+  const cls = `texto-corpo corpo-${page.textSize ?? 'm'}${page.textColumns === 2 ? ' colunas-2' : ''}`;
+  if (page.textColumns === 2 && parts.length > 1) {
+    // Duas metades em grade: rola na vertical sem transbordar para o lado
+    // (column-count com altura fixa criaria colunas extras horizontais).
+    const meio = Math.ceil(parts.length / 2);
+    return (
+      <div className={cls}>
+        <div>{parts.slice(0, meio).map((part, i) => <p key={i}>{part}</p>)}</div>
+        <div>{parts.slice(meio).map((part, i) => <p key={i}>{part}</p>)}</div>
+      </div>
+    );
+  }
+  return <div className={cls}><Paragraphs text={page.description} /></div>;
+}
+
+/** Bloco de texto extra livre sobre a página (não bloqueia o clique de virar). */
+function ExtraText({ catalog, page }: { catalog: Catalog; page: Page }) {
+  const text = page.extraText?.trim();
+  if (!text) return null;
+  const estilo = page.extraStyle ?? 'selo';
+  const pos = page.extraPosition ?? 'topo-direita';
+  const cor = page.extraColor ?? catalog.theme.accent;
+  const m = cor.replace('#', '');
+  const lum = m.length >= 6
+    ? (0.2126 * parseInt(m.slice(0, 2), 16)
+      + 0.7152 * parseInt(m.slice(2, 4), 16)
+      + 0.0722 * parseInt(m.slice(4, 6), 16)) / 255
+    : 1;
+  const style: React.CSSProperties = estilo === 'simples'
+    ? { color: cor }
+    : { background: cor, color: lum > 0.55 ? '#14100a' : '#fff' };
+  return (
+    <span className={`pg-extra extra-${estilo} extra-pos-${pos}`} style={style} aria-hidden>
+      {text}
+    </span>
+  );
+}
+
 /** Partículas douradas subindo (CSS puro, posições determinísticas). */
 function Sparkles() {
   const parts = useMemo(
@@ -89,6 +148,8 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp }: {
   );
   const pageNum = (t.showPageNumbers ?? true)
     ? <span className="pg-num">{pageNumber}</span> : null;
+  const extra = <ExtraText catalog={catalog} page={page} />;
+  const posClass = page.textPosition ? ` texto-${page.textPosition}` : '';
 
   if (page.type === 'capa') {
     const layout = page.coverLayout ?? 'classica';
@@ -99,18 +160,19 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp }: {
 
     if (layout === 'minimalista') {
       return (
-        <div className="pg pg-capa capa-minimalista" style={{ ...style, background: themeBackground(catalog), color: '#fff' }}>
+        <div className={`pg pg-capa capa-minimalista${posClass}`} style={{ ...style, background: themeBackground(catalog), color: textOnTheme(catalog) }}>
           {shine}{sparkles}{overlays}
           <h2 className={titleClass} style={titleStyle}>{page.title}</h2>
           {page.description && <p className="capa-sub">{page.description}</p>}
           {rodape}
+          {extra}
         </div>
       );
     }
 
     if (layout === 'foto-total') {
       return (
-        <div className="pg pg-capa capa-foto-total" style={{ ...style, background: themeBackground(catalog), color: '#fff' }}>
+        <div className={`pg pg-capa capa-foto-total${posClass}`} style={{ ...style, background: themeBackground(catalog), color: textOnTheme(catalog) }}>
           {page.image && (
             // eslint-disable-next-line @next/next/no-img-element
             <img className="capa-foto-fundo" src={page.image} alt="" style={frameStyle(page)} />
@@ -122,14 +184,15 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp }: {
             {page.description && <p className="capa-sub">{page.description}</p>}
           </div>
           {rodape}
+          {extra}
         </div>
       );
     }
 
     const fotoToda = page.imageMode === 'cover' && page.image;
     return (
-      <div className={`pg pg-capa${layout === 'oferta' ? ' capa-oferta-layout' : ''}`}
-        style={{ ...style, background: themeBackground(catalog), color: '#fff' }}>
+      <div className={`pg pg-capa${layout === 'oferta' ? ' capa-oferta-layout' : ''}${posClass}`}
+        style={{ ...style, background: themeBackground(catalog), color: textOnTheme(catalog) }}>
         {fotoToda && (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -149,16 +212,18 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp }: {
         <h2 className={titleClass} style={titleStyle}>{page.title}</h2>
         {page.description && <p className="capa-sub">{page.description}</p>}
         {rodape}
+        {extra}
       </div>
     );
   }
 
   if (page.type === 'texto') {
-    const fotoToda = page.imageMode === 'cover' && page.image;
-    const align = page.align ?? 'centro';
+    const layout = page.textLayout ?? 'centralizado';
+    const fotoToda = layout !== 'foto-topo' && page.imageMode === 'cover' && page.image;
+    const align = page.align ?? (layout === 'centralizado' ? 'centro' : 'esquerda');
     return (
-      <div className={`pg pg-texto align-${align}`}
-        style={{ ...style, background: themeBackground(catalog), color: '#fff' }}>
+      <div className={`pg pg-texto texto-layout-${layout} align-${align}${posClass}`}
+        style={{ ...style, background: themeBackground(catalog), color: textOnTheme(catalog) }}>
         {fotoToda && (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -170,13 +235,25 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp }: {
         {fx.sparkles && <Sparkles />}
         {overlays}
         {fx.pageFrame && <div className="pg-moldura" aria-hidden />}
-        {page.image && !fotoToda && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img className="capa-img" src={page.image} alt="" style={frameStyle(page)} />
+        {layout === 'foto-topo' && page.image && (
+          <div className="texto-foto-topo">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={page.image} alt="" style={{
+              objectFit: page.imageMode === 'cover' ? 'cover' : 'contain',
+              ...frameStyle(page),
+            }} />
+          </div>
         )}
-        <h2>{page.title}</h2>
-        <p>{page.description}</p>
-        {cta}
+        <div className="texto-conteudo">
+          {page.image && !fotoToda && layout !== 'foto-topo' && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img className="capa-img" src={page.image} alt="" style={frameStyle(page)} />
+          )}
+          <h2>{page.title}</h2>
+          {page.description && <CorpoTexto page={page} />}
+          {cta}
+        </div>
+        {extra}
         {pageNum}
       </div>
     );
@@ -186,10 +263,15 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp }: {
   const layout = page.pageLayout ?? t.defaultPageLayout ?? 'padrao';
   const align = page.align ?? (layout === 'centralizado' ? 'centro' : 'esquerda');
   const fotoTotal = layout === 'foto-total' || (layout === 'padrao' && page.imageMode === 'cover' && !!page.image);
+  const informativo = layout === 'informativo';
   const info = (
     <div className={`pg-info align-${align}`}>
       <h3>{page.title}</h3>
-      {page.description && <p>{page.description}</p>}
+      {page.description && (informativo ? (
+        <CorpoTexto page={page} />
+      ) : (
+        <div className="pg-desc"><Paragraphs text={page.description} /></div>
+      ))}
       {(page.priceFrom || page.price) && (
         <div className="pg-preco">
           {page.priceFrom && <del>{page.priceFrom}</del>}
@@ -212,7 +294,7 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp }: {
             objectFit: fotoTotal || page.imageMode === 'cover' ? 'cover' : 'contain',
             ...frameStyle(page),
           }} />
-      ) : (
+      ) : informativo ? null : (
         <div className="pg-sem-foto">Sem foto — adicione no editor</div>
       )}
       {page.badge && (
@@ -225,11 +307,12 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp }: {
   );
 
   return (
-    <div className={`pg pg-produto layout-${layout}${fotoTotal ? ' pg-cover' : ''}`} style={style}>
-      {foto}
+    <div className={`pg pg-produto layout-${layout}${fotoTotal ? ' pg-cover' : ''}${posClass}`} style={style}>
+      {!(informativo && !page.image) && foto}
       {info}
       {overlays}
       {fx.pageFrame && <div className="pg-moldura" aria-hidden />}
+      {extra}
       {pageNum}
     </div>
   );

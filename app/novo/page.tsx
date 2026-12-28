@@ -68,7 +68,9 @@ export default function NovoCatalogo() {
             offerText: coverLayout === 'oferta' ? (offerText.trim() || 'OFERTA ESPECIAL') : p.offerText,
           };
         }
-        return p.type === 'produto' ? { ...p, pageLayout: itemLayout } : p;
+        // Layout escolhido vale para itens sem layout próprio do modelo
+        // (ex.: o item informativo do modelo institucional fica informativo).
+        return p.type === 'produto' && !p.pageLayout ? { ...p, pageLayout: itemLayout } : p;
       }),
       createdAt: now,
       updatedAt: now,

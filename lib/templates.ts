@@ -33,6 +33,10 @@ const item = (p: Partial<Page> & { title: string }): Page => ({
 const contato = (description: string, ctaLabel = 'Pedir pelo WhatsApp'): Page => ({
   id: uid(), type: 'texto', title: 'Fale com a gente', description, imageMode: 'contain', ctaLabel,
 });
+const textoLongo = (p: Partial<Page> & { title: string; description: string }): Page => ({
+  id: uid(), type: 'texto', imageMode: 'contain', align: 'esquerda',
+  textLayout: 'topo', textSize: 'm', textColumns: 1, ...p,
+});
 
 export const SEGMENTS: SegmentTemplate[] = [
   {
@@ -99,6 +103,37 @@ export const SEGMENTS: SegmentTemplate[] = [
       item({ title: 'Serviço principal', description: 'O que está incluso e quanto tempo leva. Preço sob consulta.', badge: 'Com agendamento' }),
       item({ title: 'Serviço completo', description: 'Pacote completo com garantia do serviço.', badge: 'Garantia inclusa' }),
       contato('Peça um orçamento sem compromisso pelo WhatsApp.', 'Pedir orçamento'),
+    ],
+  },
+  {
+    id: 'informativo', name: 'Informativo / institucional', hint: 'Sem preços: história, serviços e condições',
+    themeName: 'Azul confiança', exampleTitle: 'Conheça a gente', exampleSubtitle: 'Informações e serviços',
+    pages: () => [
+      capa('Conheça a gente', 'História, serviços e tudo o que você precisa saber'),
+      textoLongo({
+        title: 'Sobre nós',
+        description:
+          'Somos uma empresa feita por pessoas que conhecem cada cliente pelo nome. Começamos pequenos, atendendo o bairro, e crescemos mantendo o mesmo cuidado do primeiro dia.\n' +
+          'Aqui você encontra o que fazemos, como trabalhamos e o que pode esperar da gente — sem pressa e sem letra miúda. Este catálogo é só informativo: nenhum preço, só informação para você decidir com calma.\n' +
+          'Se ficar alguma dúvida, chame no WhatsApp. A gente responde no horário comercial e, se não souber, corre atrás da resposta.',
+      }),
+      item({
+        title: 'Como trabalhamos',
+        description:
+          'Primeiro a gente escuta: entende o que você precisa, o prazo e o orçamento que cabe no seu bolso.\n' +
+          'Depois montamos uma proposta clara, com tudo o que está incluso e o que não está. Nada de surpresa no meio do caminho.\n' +
+          'Com tudo aprovado, executamos no prazo combinado e só damos por entregue quando você conferir e aprovar.',
+        pageLayout: 'informativo', align: 'esquerda', badge: 'Passo a passo',
+      }),
+      textoLongo({
+        title: 'Serviços e condições',
+        description:
+          'Atendemos de segunda a sábado, das 8h às 18h. Para serviços com agendamento, pedimos que marque com pelo menos um dia de antecedência.\n' +
+          'O orçamento é gratuito e sem compromisso. Formas de pagamento: pix, dinheiro e cartão, com parcelamento a combinar.\n' +
+          'Garantia: se algo não ficar como combinado, a gente volta e corrige sem custo dentro do prazo de garantia do serviço.\n' +
+          'Cancelamentos podem ser feitos até 24 horas antes sem taxa. Depois disso, conversamos caso a caso — imprevisto acontece dos dois lados.',
+      }),
+      contato('Tire dúvidas e peça um orçamento pelo WhatsApp, sem compromisso.', 'Chamar no WhatsApp'),
     ],
   },
 ];

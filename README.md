@@ -42,7 +42,8 @@ npm run start
   publicar/despublicar.
 - **`/novo` — Criar catálogo:** escolha o **segmento do negócio** (Beleza &
   cosméticos, Moda & acessórios, Comida & delivery, Joias & relógios, Casa &
-  móveis, Serviços ou Genérico) e receba tema e páginas de exemplo coerentes —
+  móveis, Serviços, **Informativo / institucional** — sem preços, só
+  história, serviços e condições — ou Genérico) e receba tema e páginas de exemplo coerentes —
   é só ponto de partida, tudo muda depois. Na seção **Personalizar** já dá
   para escolher som (com botão Ouvir), efeitos, velocidade/estilo de virada e
   layout padrão das páginas de item. Também escolhe título, subtítulo,
@@ -90,11 +91,32 @@ catálogo; quem prefere menos movimento no sistema
 ### Edição no máximo
 
 Layouts de página de item (**padrão**, **foto total**, **dividido**,
-**centralizado**), alinhamento do texto por página, cor do preço e da
+**centralizado**, **informativo**), alinhamento do texto por página, cor do preço e da
 etiqueta, mostrar/ocultar número da página, índice e WhatsApp flutuante no
 público, 7 fontes do sistema (serifada clássica/moderna, sem serifa
 limpa/forte, display, manuscrita, mono), duplicar página e campo de
 **validade da promoção** no rodapé dos itens.
+
+### Texto livre e catálogo informativo
+
+Catálogo não precisa vender nada: pode ser **só informativo, com muito
+texto**. O modelo **Informativo / institucional** já nasce assim (capa,
+“Sobre nós”, como trabalhamos, serviços e condições, contato — sem preços).
+Em qualquer página dá para:
+
+- escolher a **posição do bloco de texto** (topo, centro ou embaixo);
+- adicionar um **texto extra livre** sobre a página — selo, faixa de ponta a
+  ponta ou texto simples, num canto ou no centro, com cor própria
+  (“NOVO”, “Entrega grátis”, “Consulte condições”);
+- escrever **texto longo com parágrafos** (quebra de linha vira parágrafo) na
+  página de texto (layouts centralizado, a partir do topo ou foto no topo) ou
+  no item **informativo** (foto menor no topo, texto embaixo, preço e botão
+  continuam opcionais);
+- ajustar **tamanho do texto** (P/M/G) e **colunas** (duas colunas em página
+  larga; no celular vira uma). Se o texto passar do espaço da página, ele
+  **rola por dentro** com barra discreta — nada é cortado. No editor, um
+  contador de caracteres avisa quando vale diminuir a fonte, usar duas
+  colunas ou dividir em duas páginas (aviso, nunca bloqueio).
 
 Temas prontos: Preto & Ouro, Branco clean, Rosa beauty, Verde natural, Azul
 confiança, Vermelho apetite e Grafite urbano — e qualquer cor pode ser

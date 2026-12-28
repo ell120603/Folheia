@@ -64,12 +64,21 @@ Abrir **http://localhost:3000** no navegador. Para parar: `Ctrl+C` no terminal.
 - [ ] **Brilho na capa** lento/rápido e **sombra do livro** suave/forte → diferença visível na prévia.
 
 ### 7. Layouts de página e edição
-- [ ] Selecionar um item → trocar **layout da página**: padrão, foto total, dividido, centralizado → prévia muda na hora.
+- [ ] Selecionar um item → trocar **layout da página**: padrão, foto total, dividido, centralizado, informativo → prévia muda na hora.
+- [ ] **Posição do bloco de texto** topo/centro/embaixo num item e na capa → bloco de texto muda de lugar; tocar de novo na mesma opção volta ao padrão do layout.
+- [ ] **Texto extra livre**: escrever "NOVO" → selo aparece no topo direito; trocar para **faixa** e **simples**, mudar o canto e a cor → prévia acompanha; apagar o texto some com o bloco.
 - [ ] **Alinhamento do texto** esquerda/centralizado → texto acompanha.
 - [ ] **Duplicar página** (botão ⧉ na lista) → cópia entra logo abaixo, já selecionada.
 - [ ] Painel **Tema**: trocar **fonte**, **cor do preço** e **cor da etiqueta** → itens refletem na prévia.
 - [ ] Painel **Catálogo**: preencher **validade da promoção** → texto aparece no rodapé dos itens.
 - [ ] Desligar **número da página** → números somem das páginas.
+
+### 7b. Catálogo informativo (muito texto, sem preço)
+- [ ] **Novo catálogo** → segmento **Informativo / institucional** → criar → nasce com capa, "Sobre nós", "Como trabalhamos", "Serviços e condições" e contato, sem nenhum preço.
+- [ ] Selecionar **Sobre nós** → texto em parágrafos; trocar **layout da página de texto** (centralizado / a partir do topo / foto no topo — foto no topo pede enviar uma foto) → prévia muda.
+- [ ] Colar um texto bem longo na descrição → contador de caracteres sobe, aviso amigável aparece, e na prévia o texto **rola por dentro** da página sem cortar nada.
+- [ ] Trocar **tamanho do texto** P/M/G e **duas colunas** → em janela larga o texto divide em duas colunas; estreitando até celular, volta para uma coluna sem quebrar.
+- [ ] Item **Como trabalhamos** (layout informativo) → foto menor ou sem foto, texto longo rolável, sem preço; preencher preço e botão de WhatsApp continua opcional.
 
 ### 8. Publicar e abrir o link público
 - [ ] Clicar **Publicar catálogo** → botão vira "Despublicar" e aparece **Ver publicado**.

@@ -5,8 +5,10 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import Book from '@/components/Book';
 import {
-  Catalog, COVER_LAYOUTS, CoverLayout, FONT_OPTIONS, FlipSpeed, FlipStyle,
+  Catalog, COVER_LAYOUTS, CoverLayout, EXTRA_POSITIONS, EXTRA_STYLES,
+  ExtraPosition, ExtraStyle, FONT_OPTIONS, FlipSpeed, FlipStyle,
   PAGE_LAYOUTS, Page, PageLayout, SIZE_PRESETS, SOUND_STYLES, SoundStyle,
+  TEXT_LAYOUTS, TEXT_POSITIONS, TextLayout, TextPosition,
   THEME_PRESETS, TitleSize, resolveEffects,
 } from '@/lib/types';
 import { playPageSound } from '@/lib/sound';
@@ -262,9 +264,19 @@ export default function Editor() {
                     onChange={(e) => updatePage({ title: e.target.value })} />
                 </div>
                 <div className="field">
-                  <label>Descrição</label>
-                  <textarea value={page.description}
+                  <label>{page.type === 'capa' ? 'Descrição' : 'Descrição / texto da página'}</label>
+                  <textarea value={page.description} rows={page.type === 'capa' ? 3 : 7}
+                    placeholder={page.type === 'capa' ? undefined
+                      : 'Pode escrever bastante: cada quebra de linha vira um parágrafo.'}
                     onChange={(e) => updatePage({ description: e.target.value })} />
+                  {page.type !== 'capa' && (
+                    <span className="hint">
+                      {page.description.length} caracteres
+                      {page.description.length > 900
+                        ? ' — texto longo: considere tamanho P, duas colunas ou dividir em duas páginas. Se passar do espaço, a página rola por dentro, sem cortar nada.'
+                        : ' · quebra de linha vira parágrafo novo.'}
+                    </span>
+                  )}
                 </div>
                 {page.type === 'produto' && (
                   <div className="field">
@@ -294,6 +306,111 @@ export default function Editor() {
                     </div>
                   </div>
                 )}
+                <div className="field">
+                  <label>Posição do bloco de texto</label>
+                  <div className="choice-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+                    {TEXT_POSITIONS.map((tp) => (
+                      <button key={tp.id} type="button"
+                        className={`choice${page.textPosition === tp.id ? ' selected' : ''}`}
+                        onClick={() => updatePage({
+                          textPosition: page.textPosition === tp.id ? undefined : tp.id as TextPosition,
+                        })}>
+                        <b>{tp.name}</b>
+                      </button>
+                    ))}
+                  </div>
+                  <span className="hint">Sem escolher, vale a posição natural do layout. Toque de novo para voltar ao padrão.</span>
+                </div>
+                {page.type === 'texto' && (
+                  <div className="field">
+                    <label>Layout da página de texto</label>
+                    <div className="choice-grid">
+                      {TEXT_LAYOUTS.map((l) => (
+                        <button key={l.id} type="button"
+                          className={`choice${(page.textLayout ?? 'centralizado') === l.id ? ' selected' : ''}`}
+                          onClick={() => updatePage({ textLayout: l.id as TextLayout })}>
+                          <b>{l.name}</b><span>{l.hint}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {(page.type === 'texto'
+                  || (page.type === 'produto'
+                    && (page.pageLayout ?? catalog.theme.defaultPageLayout) === 'informativo')) && (
+                  <div className="row-2">
+                    <div className="field">
+                      <label>Tamanho do texto</label>
+                      <div className="choice-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+                        {([['p', 'Pequeno'], ['m', 'Médio'], ['g', 'Grande']] as [TitleSize, string][]).map(([v, name]) => (
+                          <button key={v} type="button"
+                            className={`choice${(page.textSize ?? 'm') === v ? ' selected' : ''}`}
+                            onClick={() => updatePage({ textSize: v })}>
+                            <b>{name}</b>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="field">
+                      <label>Colunas do texto</label>
+                      <div className="choice-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
+                        {([[1, 'Uma coluna'], [2, 'Duas colunas']] as [1 | 2, string][]).map(([v, name]) => (
+                          <button key={v} type="button"
+                            className={`choice${(page.textColumns ?? 1) === v ? ' selected' : ''}`}
+                            onClick={() => updatePage({ textColumns: v })}>
+                            <b>{name}</b>
+                          </button>
+                        ))}
+                      </div>
+                      <span className="hint">Duas colunas só em página larga; no celular vira uma, sem quebrar.</span>
+                    </div>
+                  </div>
+                )}
+                <div className="field">
+                  <label>Texto extra livre (opcional)</label>
+                  <input type="text" value={page.extraText ?? ''}
+                    placeholder="Ex.: NOVO, Entrega grátis, Consulte condições"
+                    onChange={(e) => updatePage({ extraText: e.target.value })} />
+                  {page.extraText?.trim() && (
+                    <>
+                      <div className="choice-grid" style={{ marginTop: 8 }}>
+                        {EXTRA_STYLES.map((st) => (
+                          <button key={st.id} type="button"
+                            className={`choice${(page.extraStyle ?? 'selo') === st.id ? ' selected' : ''}`}
+                            onClick={() => updatePage({ extraStyle: st.id as ExtraStyle })}>
+                            <b>{st.name}</b><span>{st.hint}</span>
+                          </button>
+                        ))}
+                      </div>
+                      <div className="row-2" style={{ marginTop: 8 }}>
+                        <div className="field">
+                          <label>Onde fica</label>
+                          <select value={page.extraPosition ?? 'topo-direita'}
+                            onChange={(e) => updatePage({ extraPosition: e.target.value as ExtraPosition })}>
+                            {EXTRA_POSITIONS.map((ep) => (
+                              <option key={ep.id} value={ep.id}>{ep.name}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="field">
+                          <label>{(page.extraStyle ?? 'selo') === 'simples' ? 'Cor do texto' : 'Cor do fundo'}</label>
+                          <div className="color-row">
+                            <input type="color" value={page.extraColor ?? catalog.theme.accent}
+                              onChange={(e) => updatePage({ extraColor: e.target.value })} />
+                            <span>{page.extraColor ?? 'cor de destaque do tema'}</span>
+                            {page.extraColor && (
+                              <button type="button" className="btn btn-small"
+                                onClick={() => updatePage({ extraColor: undefined })}>
+                                Voltar ao padrão
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                  <span className="hint">Bloco solto sobre a página — selo, faixa ou texto simples, num canto ou no centro.</span>
+                </div>
                 {page.type === 'produto' && (
                   <>
                     <div className="row-2">
