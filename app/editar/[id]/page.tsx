@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import Book from '@/components/Book';
-import { Catalog, Page, SIZE_PRESETS, THEME_PRESETS } from '@/lib/types';
+import { Catalog, COVER_LAYOUTS, CoverLayout, Page, SIZE_PRESETS, THEME_PRESETS, TitleSize } from '@/lib/types';
 import { loadCatalogs, newPage, slugify, upsertCatalog } from '@/lib/store';
-import { fileToDataUrl } from '@/lib/image';
+import { fitImageToSize, measureImage, processUpload } from '@/lib/image';
 
 const TYPE_LABEL: Record<Page['type'], string> = {
   capa: 'Capa', produto: 'Item', texto: 'Texto',
@@ -20,6 +20,11 @@ export default function Editor() {
   const [selectedId, setSelectedId] = useState<string>('');
   const [saved, setSaved] = useState(true);
   const [slugError, setSlugError] = useState('');
+  const [adjustToPage, setAdjustToPage] = useState(true);
+  const [fitMode, setFitMode] = useState<'cortar' | 'completar'>('cortar');
+  const [fitBg, setFitBg] = useState<string | null>(null); // null = cor do tema
+  const [removeWhite, setRemoveWhite] = useState(false);
+  const [measured, setMeasured] = useState<Record<string, { w: number; h: number } | null>>({});
   const saveTimer = useRef<number | null>(null);
   const firstLoad = useRef(true);
 
@@ -42,6 +47,17 @@ export default function Editor() {
     }, 450);
     return () => { if (saveTimer.current) window.clearTimeout(saveTimer.current); };
   }, [catalog]);
+
+  const selectedPage = catalog?.pages.find((p) => p.id === selectedId) ?? catalog?.pages[0];
+  useEffect(() => {
+    const srcs = [selectedPage?.image, catalog?.theme.bgImage].filter(Boolean) as string[];
+    srcs.forEach((src) => {
+      if (src in measured) return;
+      measureImage(src).then((dims) =>
+        setMeasured((m) => (src in m ? m : { ...m, [src]: dims })));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedPage?.image, catalog?.theme.bgImage]);
 
   if (notFound) {
     return (
@@ -108,13 +124,53 @@ export default function Editor() {
   }
 
   async function onPhoto(file: File | undefined) {
-    if (!file) return;
-    updatePage({ image: await fileToDataUrl(file) });
+    if (!file || !catalog || !page) return;
+    if (adjustToPage) {
+      const out = await fitImageToSize(file, {
+        w: catalog.size.w, h: catalog.size.h, mode: fitMode,
+        bg: fitBg ?? catalog.theme.bg, removeWhite,
+        zoom: page.imageZoom ?? 1, posX: page.imagePosX ?? 50, posY: page.imagePosY ?? 50,
+      });
+      // Zoom/posição foram aplicados no arquivo: zera o reenquadramento
+      // ao vivo para não aplicar duas vezes. Os sliders seguem valendo
+      // para ajustar a foto já enviada, sem reenviar.
+      updatePage({
+        image: out.dataUrl, imageW: out.w, imageH: out.h,
+        imageZoom: 1, imagePosX: 50, imagePosY: 50,
+      });
+    } else {
+      const out = await processUpload(file, 1200, { removeWhite });
+      updatePage({ image: out.dataUrl, imageW: out.w, imageH: out.h });
+    }
   }
   async function onBgImage(file: File | undefined) {
-    if (!file) return;
-    updateTheme({ bgImage: await fileToDataUrl(file), bgMode: 'imagem' });
+    if (!file || !catalog) return;
+    if (adjustToPage) {
+      const out = await fitImageToSize(file, {
+        w: catalog.size.w, h: catalog.size.h, mode: 'cortar', bg: catalog.theme.bg,
+      });
+      updateTheme({ bgImage: out.dataUrl, bgImageW: out.w, bgImageH: out.h, bgMode: 'imagem' });
+    } else {
+      const out = await processUpload(file);
+      updateTheme({ bgImage: out.dataUrl, bgImageW: out.w, bgImageH: out.h, bgMode: 'imagem' });
+    }
   }
+
+  const pageDims = `${catalog.size.w}×${catalog.size.h}`;
+  const photoDims = page?.image
+    ? (page.imageW && page.imageH
+      ? `${page.imageW}×${page.imageH}`
+      : measured[page.image]
+        ? `${measured[page.image]!.w}×${measured[page.image]!.h}`
+        : 'medindo…')
+    : null;
+  const bgDims = catalog.theme.bgImage
+    ? (catalog.theme.bgImageW && catalog.theme.bgImageH
+      ? `${catalog.theme.bgImageW}×${catalog.theme.bgImageH}`
+      : measured[catalog.theme.bgImage]
+        ? `${measured[catalog.theme.bgImage]!.w}×${measured[catalog.theme.bgImage]!.h}`
+        : 'medindo…')
+    : null;
 
   const sizeValue = SIZE_PRESETS.findIndex((s) => s.w === catalog.size.w && s.h === catalog.size.h);
 
@@ -184,34 +240,166 @@ export default function Editor() {
                   <textarea value={page.description}
                     onChange={(e) => updatePage({ description: e.target.value })} />
                 </div>
-                <div className="field">
-                  <label>Foto {page.type === 'capa' ? '(logo ou imagem da capa)' : ''}</label>
-                  <input type="file" accept="image/*"
-                    onChange={(e) => onPhoto(e.target.files?.[0])} />
-                  {page.image && (
-                    <button type="button" className="btn btn-small" style={{ justifySelf: 'start' }}
-                      onClick={() => updatePage({ image: undefined })}>Remover foto</button>
+                {page.type === 'capa' && (
+                  <>
+                    <div className="field">
+                      <label>Layout da capa</label>
+                      <div className="choice-grid">
+                        {COVER_LAYOUTS.map((l) => (
+                          <button key={l.id} type="button"
+                            className={`choice${(page.coverLayout ?? 'classica') === l.id ? ' selected' : ''}`}
+                            onClick={() => updatePage({ coverLayout: l.id as CoverLayout })}>
+                            <b>{l.name}</b><span>{l.hint}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    {(page.coverLayout ?? 'classica') === 'oferta' && (
+                      <div className="field">
+                        <label>Texto de oferta (topo da capa)</label>
+                        <input type="text" value={page.offerText ?? ''}
+                          placeholder="Ex.: BLACK FRIDAY, OFERTA ESPECIAL, NOVA COLEÇÃO"
+                          onChange={(e) => updatePage({ offerText: e.target.value })} />
+                      </div>
+                    )}
+                    <div className="row-2">
+                      <div className="field">
+                        <label>Cor do título da capa</label>
+                        <div className="color-row">
+                          <input type="color" value={page.titleColor ?? '#ffffff'}
+                            onChange={(e) => updatePage({ titleColor: e.target.value })} />
+                          <span>{page.titleColor ?? 'padrão do tema'}</span>
+                          {page.titleColor && (
+                            <button type="button" className="btn btn-small"
+                              onClick={() => updatePage({ titleColor: undefined })}>
+                              Voltar ao padrão
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <div className="field">
+                        <label>Tamanho do título</label>
+                        <div className="choice-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+                          {([['p', 'Pequeno'], ['m', 'Médio'], ['g', 'Grande']] as [TitleSize, string][]).map(([v, name]) => (
+                            <button key={v} type="button"
+                              className={`choice${(page.titleSize ?? 'm') === v ? ' selected' : ''}`}
+                              onClick={() => updatePage({ titleSize: v })}>
+                              <b>{name}</b>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                <div className="upload-box">
+                  <div className="field">
+                    <label>Foto {page.type === 'capa' ? '(logo ou imagem da capa)' : page.type === 'texto' ? '(imagem da contracapa, opcional)' : ''}</label>
+                    <input type="file" accept="image/*"
+                      onChange={(e) => onPhoto(e.target.files?.[0])} />
+                    <span className="dims-line">
+                      {photoDims
+                        ? <>Foto: <b>{photoDims}</b> · Página: <b>{pageDims}</b></>
+                        : <>Sem foto · Página: <b>{pageDims}</b></>}
+                    </span>
+                    {page.image && (
+                      <button type="button" className="btn btn-small" style={{ justifySelf: 'start' }}
+                        onClick={() => updatePage({
+                          image: undefined, imageW: undefined, imageH: undefined,
+                          imageZoom: 1, imagePosX: 50, imagePosY: 50,
+                        })}>Remover foto</button>
+                    )}
+                  </div>
+
+                  <label className="switch-row">
+                    <span>Ajustar ao tamanho da página ({pageDims})
+                      <small>A foto nova já nasce exatamente no tamanho da página</small></span>
+                    <input type="checkbox" checked={adjustToPage}
+                      onChange={(e) => setAdjustToPage(e.target.checked)} />
+                  </label>
+                  {adjustToPage && (
+                    <>
+                      <div className="choice-grid">
+                        <button type="button"
+                          className={`choice${fitMode === 'cortar' ? ' selected' : ''}`}
+                          onClick={() => setFitMode('cortar')}>
+                          <b>Cortar</b>
+                          <span>Preenche a página cortando o excesso</span>
+                        </button>
+                        <button type="button"
+                          className={`choice${fitMode === 'completar' ? ' selected' : ''}`}
+                          onClick={() => setFitMode('completar')}>
+                          <b>Completar</b>
+                          <span>Foto inteira, bordas completadas com cor</span>
+                        </button>
+                      </div>
+                      {fitMode === 'completar' && !removeWhite && (
+                        <div className="field">
+                          <label>Cor das bordas</label>
+                          <div className="color-row">
+                            <input type="color" value={fitBg ?? catalog.theme.bg}
+                              onChange={(e) => setFitBg(e.target.value)} />
+                            <span>{fitBg ?? `${catalog.theme.bg} (tema)`}</span>
+                          </div>
+                        </div>
+                      )}
+                    </>
                   )}
+
+                  <label className="switch-row">
+                    <span>Remover fundo branco
+                      <small>Foto com fundo branco vira imagem sem fundo (PNG transparente)</small></span>
+                    <input type="checkbox" checked={removeWhite}
+                      onChange={(e) => setRemoveWhite(e.target.checked)} />
+                  </label>
+                  <span className="hint">
+                    Regra do modelo pronto: se o fundo do tema aparece atrás do produto,
+                    a imagem precisa ser <b>sem fundo</b> (PNG transparente ou fundo branco
+                    removido aqui). Foto que já vem com fundo próprio vai no modo
+                    “foto na página toda”, abaixo.
+                  </span>
+
+                  <div className="slider-row">
+                    <label>Zoom da foto <b>{(page.imageZoom ?? 1).toFixed(2)}×</b></label>
+                    <input type="range" min={1} max={2.5} step={0.01} value={page.imageZoom ?? 1}
+                      onChange={(e) => updatePage({ imageZoom: Number(e.target.value) })} />
+                  </div>
+                  <div className="slider-row">
+                    <label>Posição horizontal <b>{Math.round(page.imagePosX ?? 50)}%</b></label>
+                    <input type="range" min={0} max={100} step={1} value={page.imagePosX ?? 50}
+                      onChange={(e) => updatePage({ imagePosX: Number(e.target.value) })} />
+                  </div>
+                  <div className="slider-row">
+                    <label>Posição vertical <b>{Math.round(page.imagePosY ?? 50)}%</b></label>
+                    <input type="range" min={0} max={100} step={1} value={page.imagePosY ?? 50}
+                      onChange={(e) => updatePage({ imagePosY: Number(e.target.value) })} />
+                  </div>
+                  <span className="hint">
+                    Zoom e posição reenquadram a foto já enviada ao vivo, sem reenviar —
+                    e também valem no enquadramento da próxima foto enviada.
+                  </span>
+                </div>
+
+                <div className="field">
+                  <label>Como a foto entra na página</label>
+                  <div className="choice-grid">
+                    <button type="button"
+                      className={`choice${page.imageMode === 'contain' ? ' selected' : ''}`}
+                      onClick={() => updatePage({ imageMode: 'contain' })}>
+                      <b>Foto encaixada</b>
+                      <span>Imagem sem fundo sobre a cor/gradiente/imagem do tema (modelo pronto)</span>
+                    </button>
+                    <button type="button"
+                      className={`choice${page.imageMode === 'cover' ? ' selected' : ''}`}
+                      onClick={() => updatePage({ imageMode: 'cover' })}>
+                      <b>Foto na página toda</b>
+                      <span>A foto já vem com o fundo dela e cobre a página inteira</span>
+                    </button>
+                  </div>
                 </div>
                 {page.type === 'produto' && (
                   <>
-                    <div className="field">
-                      <label>Como a foto entra na página</label>
-                      <div className="choice-grid">
-                        <button type="button"
-                          className={`choice${page.imageMode === 'contain' ? ' selected' : ''}`}
-                          onClick={() => updatePage({ imageMode: 'contain' })}>
-                          <b>Foto encaixada</b>
-                          <span>Foto com fundo (ex.: fundo branco) sobre a cor/gradiente/imagem do tema</span>
-                        </button>
-                        <button type="button"
-                          className={`choice${page.imageMode === 'cover' ? ' selected' : ''}`}
-                          onClick={() => updatePage({ imageMode: 'cover' })}>
-                          <b>Foto na página toda</b>
-                          <span>A foto já vem com o fundo dela e cobre a página inteira</span>
-                        </button>
-                      </div>
-                    </div>
                     <div className="row-2">
                       <div className="field">
                         <label>Preço “de” (opcional)</label>
@@ -340,7 +528,16 @@ export default function Editor() {
                   <label>Imagem de fundo</label>
                   <input type="file" accept="image/*"
                     onChange={(e) => onBgImage(e.target.files?.[0])} />
-                  {catalog.theme.bgImage && <span className="hint">Imagem aplicada ✓</span>}
+                  <span className="dims-line">
+                    {bgDims
+                      ? <>Fundo: <b>{bgDims}</b> · Página: <b>{pageDims}</b> — imagem aplicada ✓</>
+                      : <>Sem imagem de fundo · Página: <b>{pageDims}</b></>}
+                  </span>
+                  <span className="hint">
+                    {adjustToPage
+                      ? `Ao enviar, o fundo é ajustado ao tamanho da página (${pageDims}), cortando o excesso.`
+                      : 'Ajuste ao tamanho desligado: o fundo é enviado na proporção original.'}
+                  </span>
                 </div>
               )}
               <div className="row-2">

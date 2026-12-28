@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Catalog, SIZE_PRESETS, THEME_PRESETS } from '@/lib/types';
+import { Catalog, COVER_LAYOUTS, CoverLayout, SIZE_PRESETS, THEME_PRESETS } from '@/lib/types';
 import { loadCatalogs, uid, uniqueSlug, upsertCatalog } from '@/lib/store';
 import { SEGMENTS, templateTheme } from '@/lib/templates';
 
@@ -18,6 +18,8 @@ export default function NovoCatalogo() {
   const [customW, setCustomW] = useState(800);
   const [customH, setCustomH] = useState(1000);
   const [themeName, setThemeName] = useState<string | null>(null); // null = tema do modelo
+  const [coverLayout, setCoverLayout] = useState<CoverLayout>('classica');
+  const [offerText, setOfferText] = useState('');
 
   const effectiveThemeName = themeName ?? segment.themeName;
 
@@ -43,7 +45,12 @@ export default function NovoCatalogo() {
       theme: themePreset ? { ...themePreset.theme } : templateTheme(segment),
       effects: { sound: true, shine: true, shadow: true, zoom: true },
       whatsapp: '',
-      pages: segment.pages(),
+      pages: segment.pages().map((p, i) => (i === 0 && p.type === 'capa'
+        ? {
+          ...p, coverLayout,
+          offerText: coverLayout === 'oferta' ? (offerText.trim() || 'OFERTA ESPECIAL') : p.offerText,
+        }
+        : p)),
       createdAt: now,
       updatedAt: now,
     };
@@ -139,6 +146,34 @@ export default function NovoCatalogo() {
               </button>
             ))}
           </div>
+        </div>
+
+        <div className="field">
+          <label>Layout da capa</label>
+          <div className="choice-grid">
+            {COVER_LAYOUTS.map((l) => (
+              <button key={l.id} type="button"
+                className={`choice${coverLayout === l.id ? ' selected' : ''}`}
+                onClick={() => setCoverLayout(l.id)}>
+                <b>{l.name}</b>
+                <span>{l.hint}</span>
+              </button>
+            ))}
+          </div>
+          {coverLayout === 'oferta' && (
+            <div className="field" style={{ marginTop: 10 }}>
+              <label htmlFor="oferta">Texto de oferta da capa</label>
+              <input id="oferta" type="text" value={offerText}
+                onChange={(e) => setOfferText(e.target.value)}
+                placeholder="Ex.: BLACK FRIDAY, OFERTA ESPECIAL, NOVA COLEÇÃO" />
+            </div>
+          )}
+          <span className="hint">
+            Dá para trocar o layout, a cor e o tamanho do título depois, no editor.
+            E atenção às fotos: no modelo pronto, com o fundo do tema atrás do produto,
+            só vale <b>imagem sem fundo</b> (PNG transparente ou fundo branco removido no
+            editor) — foto que já vem com fundo próprio é para o modo “foto na página toda”.
+          </span>
         </div>
 
         <div>

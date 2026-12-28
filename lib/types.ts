@@ -1,6 +1,15 @@
 export type PageType = 'capa' | 'produto' | 'texto';
 export type BgMode = 'cor' | 'gradiente' | 'imagem';
 export type FontKind = 'serif' | 'sans' | 'display';
+export type CoverLayout = 'classica' | 'oferta' | 'foto-total' | 'minimalista';
+export type TitleSize = 'p' | 'm' | 'g';
+
+export const COVER_LAYOUTS: { id: CoverLayout; name: string; hint: string }[] = [
+  { id: 'classica', name: 'Clássica', hint: 'Logo/imagem, título e moldura' },
+  { id: 'oferta', name: 'Oferta', hint: 'Texto de oferta grande no topo' },
+  { id: 'foto-total', name: 'Foto total', hint: 'Foto cobre a página, título sobreposto' },
+  { id: 'minimalista', name: 'Minimalista', hint: 'Só título e descrição, sem imagem' },
+];
 
 export interface CatalogSize { label: string; w: number; h: number; }
 
@@ -10,6 +19,8 @@ export interface Theme {
   gradientFrom: string;
   gradientTo: string;
   bgImage?: string;
+  bgImageW?: number;
+  bgImageH?: number;
   pageBg: string;
   accent: string;
   text: string;
@@ -29,6 +40,17 @@ export interface Page {
   price?: string;
   badge?: string;
   ctaLabel?: string;
+  // Capa editável (só type 'capa'; ausente = clássica, tamanho m)
+  coverLayout?: CoverLayout;
+  offerText?: string;
+  titleColor?: string;
+  titleSize?: TitleSize;
+  // Foto: dimensões gravadas no upload e reenquadramento ao vivo (CSS)
+  imageW?: number;
+  imageH?: number;
+  imageZoom?: number; // 1–2.5
+  imagePosX?: number; // 0–100
+  imagePosY?: number; // 0–100
 }
 
 export interface Catalog {

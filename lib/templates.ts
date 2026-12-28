@@ -25,7 +25,7 @@ export function templateTheme(t: SegmentTemplate): Theme {
 }
 
 const capa = (title: string, description: string): Page => ({
-  id: uid(), type: 'capa', title, description, imageMode: 'contain',
+  id: uid(), type: 'capa', title, description, imageMode: 'contain', coverLayout: 'classica', titleSize: 'm',
 });
 const item = (p: Partial<Page> & { title: string }): Page => ({
   id: uid(), type: 'produto', description: '', imageMode: 'contain', ...p,

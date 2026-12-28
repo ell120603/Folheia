@@ -130,7 +130,7 @@ h1, h2, .serif { font-family: Georgia, "Times New Roman", serif; font-weight: 40
 .switch-row:last-child { border-bottom: none; }
 .switch-row small { display: block; color: var(--muted); font-size: 12px; }
 .switch-row input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--gold); flex: none; }
-.color-row { display: flex; align-items: center; gap: 10px; }
+.color-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .color-row input[type="color"] { width: 46px; height: 36px; border: 1px solid var(--line); border-radius: 8px; background: none; padding: 2px; }
 .saved-indicator { color: var(--ok); font-size: 13px; }
 
@@ -262,4 +262,48 @@ h1, h2, .serif { font-family: Georgia, "Times New Roman", serif; font-weight: 40
   .row-2 { grid-template-columns: 1fr; }
   .catalog-row { align-items: flex-start; }
   .logo { font-size: 28px; }
+}
+
+/* ---------- capa editável (layouts) ---------- */
+.capa-titulo-p { font-size: clamp(20px, 4.6cqw, 38px); }
+.capa-titulo-m { font-size: clamp(26px, 6.2cqw, 54px); }
+.capa-titulo-g { font-size: clamp(32px, 8.2cqw, 72px); }
+.capa-oferta-layout { justify-content: center; }
+.capa-oferta-texto {
+  position: relative; z-index: 2; text-transform: uppercase; font-weight: 800;
+  letter-spacing: .04em; line-height: .95; color: var(--accent);
+  font-size: clamp(30px, 9cqw, 76px); margin-bottom: 6%;
+  text-shadow: 0 2px 0 rgba(0,0,0,.45), 0 0 18px rgba(0,0,0,.35);
+  max-width: 96%; overflow-wrap: break-word;
+}
+.capa-foto-fundo {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; display: block;
+}
+.capa-veu {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(180deg, transparent 42%, rgba(0,0,0,.82) 88%);
+}
+.capa-veu-suave { background: linear-gradient(180deg, rgba(0,0,0,.28), rgba(0,0,0,.55)); }
+.capa-foto-total { justify-content: flex-end; }
+.capa-conteudo-baixo { position: relative; z-index: 2; padding-bottom: 9%; max-width: 96%; }
+.capa-minimalista .capa-titulo { letter-spacing: .08em; }
+.pg-capa > h2, .pg-capa > .capa-sub { position: relative; z-index: 2; }
+.pg-texto > h2, .pg-texto > p, .pg-texto > .pg-cta { position: relative; z-index: 2; }
+
+/* ---------- editor: upload e sliders ---------- */
+.slider-row { display: grid; gap: 4px; }
+.slider-row label { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+.slider-row label b { color: var(--gold2); font-weight: 600; }
+.slider-row input[type="range"] { width: 100%; accent-color: var(--gold); min-height: 32px; }
+.upload-box {
+  border: 1px solid var(--line); border-radius: 12px; padding: 14px;
+  display: grid; gap: 12px; background: rgba(0,0,0,.18); min-width: 0;
+}
+.upload-box .switch-row { padding: 0; border-bottom: none; }
+.dims-line { font-size: 12.5px; color: var(--muted); }
+.dims-line b { color: var(--gold2); font-weight: 600; }
+@media (max-width: 700px) {
+  .choice-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  .upload-box { padding: 12px; }
 }

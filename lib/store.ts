@@ -90,7 +90,7 @@ export function recordEvent(catalogId: string, type: ViewEvent['type']): void {
 
 export function newPage(type: Page['type']): Page {
   if (type === 'capa') {
-    return { id: uid(), type, title: 'Título da capa', description: 'Subtítulo da capa', imageMode: 'contain' };
+    return { id: uid(), type, title: 'Título da capa', description: 'Subtítulo da capa', imageMode: 'contain', coverLayout: 'classica', titleSize: 'm' };
   }
   if (type === 'texto') {
     return {
@@ -133,7 +133,8 @@ function seedCatalog(): Catalog {
     updatedAt: now,
     pages: [
       {
-        id: uid(), type: 'capa', title: 'BLACK FRIDAY',
+        id: uid(), type: 'capa', title: '7bios Beauty', coverLayout: 'oferta',
+        offerText: 'BLACK FRIDAY', titleSize: 'm',
         description: 'Uma empresa comprometida com sua beleza e autoestima. Beleza com paixão!',
         image: 'https://catalogoblack.vercel.app/assets/logo.png', imageMode: 'contain',
       },

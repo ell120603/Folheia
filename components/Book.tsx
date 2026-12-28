@@ -10,6 +10,19 @@ interface BookProps {
   onWhatsapp?: () => void;
 }
 
+/**
+ * Reenquadramento ao vivo da foto (zoom/posição gravados na página):
+ * object-position desloca o enquadramento e transform scale aproxima.
+ * Vale na prévia e no catálogo público, sem precisar reenviar a foto.
+ */
+function frameStyle(page: Page): React.CSSProperties {
+  const zoom = page.imageZoom ?? 1;
+  return {
+    objectPosition: `${page.imagePosX ?? 50}% ${page.imagePosY ?? 50}%`,
+    ...(zoom > 1 ? { transform: `scale(${zoom})` } : {}),
+  };
+}
+
 function themeBackground(catalog: Catalog): string {
   const t = catalog.theme;
   if (t.bgMode === 'imagem' && t.bgImage) return `url(${t.bgImage}) center/cover no-repeat`;
@@ -41,28 +54,83 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp }: {
   ) : null;
 
   if (page.type === 'capa') {
+    const layout = page.coverLayout ?? 'classica';
+    const titleStyle: React.CSSProperties = page.titleColor ? { color: page.titleColor } : {};
+    const titleClass = `capa-titulo capa-titulo-${page.titleSize ?? 'm'}`;
+    const shine = catalog.effects.shine && <div className="capa-brilho" aria-hidden />;
+    const rodape = catalog.subtitle && <p className="capa-rodape">{catalog.subtitle}</p>;
+
+    if (layout === 'minimalista') {
+      return (
+        <div className="pg pg-capa capa-minimalista" style={{ ...style, background: themeBackground(catalog), color: '#fff' }}>
+          {shine}
+          <h2 className={titleClass} style={titleStyle}>{page.title}</h2>
+          {page.description && <p className="capa-sub">{page.description}</p>}
+          {rodape}
+        </div>
+      );
+    }
+
+    if (layout === 'foto-total') {
+      return (
+        <div className="pg pg-capa capa-foto-total" style={{ ...style, background: themeBackground(catalog), color: '#fff' }}>
+          {page.image && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img className="capa-foto-fundo" src={page.image} alt="" style={frameStyle(page)} />
+          )}
+          <div className="capa-veu" aria-hidden />
+          {shine}
+          <div className="capa-conteudo-baixo">
+            <h2 className={titleClass} style={titleStyle}>{page.title}</h2>
+            {page.description && <p className="capa-sub">{page.description}</p>}
+          </div>
+          {rodape}
+        </div>
+      );
+    }
+
+    const fotoToda = page.imageMode === 'cover' && page.image;
     return (
-      <div className="pg pg-capa" style={{ ...style, background: themeBackground(catalog), color: '#fff' }}>
-        {catalog.effects.shine && <div className="capa-brilho" aria-hidden />}
-        <div className="capa-moldura" aria-hidden />
-        {page.image && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img className="capa-img" src={page.image} alt="" />
+      <div className={`pg pg-capa${layout === 'oferta' ? ' capa-oferta-layout' : ''}`}
+        style={{ ...style, background: themeBackground(catalog), color: '#fff' }}>
+        {fotoToda && (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="capa-foto-fundo" src={page.image} alt="" style={frameStyle(page)} />
+            <div className="capa-veu capa-veu-suave" aria-hidden />
+          </>
         )}
-        <h2 className="capa-titulo">{page.title}</h2>
+        {shine}
+        <div className="capa-moldura" aria-hidden />
+        {layout === 'oferta' && page.offerText && (
+          <p className="capa-oferta-texto">{page.offerText}</p>
+        )}
+        {page.image && !fotoToda && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img className="capa-img" src={page.image} alt="" style={frameStyle(page)} />
+        )}
+        <h2 className={titleClass} style={titleStyle}>{page.title}</h2>
         {page.description && <p className="capa-sub">{page.description}</p>}
-        {catalog.subtitle && <p className="capa-rodape">{catalog.subtitle}</p>}
+        {rodape}
       </div>
     );
   }
 
   if (page.type === 'texto') {
+    const fotoToda = page.imageMode === 'cover' && page.image;
     return (
       <div className="pg pg-texto" style={{ ...style, background: themeBackground(catalog), color: '#fff' }}>
+        {fotoToda && (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="capa-foto-fundo" src={page.image} alt="" style={frameStyle(page)} />
+            <div className="capa-veu capa-veu-suave" aria-hidden />
+          </>
+        )}
         {catalog.effects.shine && <div className="capa-brilho" aria-hidden />}
-        {page.image && (
+        {page.image && !fotoToda && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img className="capa-img" src={page.image} alt="" />
+          <img className="capa-img" src={page.image} alt="" style={frameStyle(page)} />
         )}
         <h2>{page.title}</h2>
         <p>{page.description}</p>
@@ -80,8 +148,8 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp }: {
         {page.image ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={page.image} alt={page.title}
-            className={catalog.effects.zoom ? 'com-zoom' : ''}
-            style={{ objectFit: cover ? 'cover' : 'contain' }} />
+            className={catalog.effects.zoom && !(page.imageZoom && page.imageZoom > 1) ? 'com-zoom' : ''}
+            style={{ objectFit: cover ? 'cover' : 'contain', ...frameStyle(page) }} />
         ) : (
           <div className="pg-sem-foto">Sem foto — adicione no editor</div>
         )}

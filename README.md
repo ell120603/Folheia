@@ -49,8 +49,13 @@ npm run start
 - **`/editar/[id]` — Editor:** lista de páginas (capa, item, texto/contracapa)
   com adicionar, remover e reordenar; formulário da página (título, descrição,
   foto, preço de/por **opcional**, etiqueta/badge, botão de WhatsApp);
-  **foto encaixada** sobre o fundo do tema (ideal para foto com fundo branco)
-  ou **foto na página toda** (quando a foto já vem com o fundo dela); painel de
+  **foto encaixada** sobre o fundo do tema ou **foto na página toda**
+  (quando a foto já vem com o fundo dela); **capa editável** com 4 layouts
+  (clássica, oferta com texto grande no topo, foto total e minimalista), cor e
+  tamanho do título; **upload ajustado ao tamanho da página** (a foto nasce
+  exatamente em 800×1000 etc., cortando o excesso ou completando as bordas com
+  cor), com zoom e posição que **reenquadram a foto já enviada ao vivo**, sem
+  reenviar, e dimensões da foto × página sempre visíveis; painel de
   tema (fundo em cor sólida, gradiente ou imagem própria, cores, fonte);
   painel de **efeitos** (som ao virar, brilho na capa, sombra na dobra, zoom
   na foto); tamanho, slug do link e WhatsApp; **prévia ao vivo** do livro ao
@@ -63,6 +68,13 @@ npm run start
 Temas prontos: Preto & Ouro, Branco clean, Rosa beauty, Verde natural, Azul
 confiança, Vermelho apetite e Grafite urbano — e qualquer cor pode ser
 ajustada na mão.
+
+**Regra da foto no modelo pronto:** se o fundo do tema aparece atrás do
+produto, só vale **imagem sem fundo** (PNG transparente). Foto com fundo
+branco resolve com a opção **“Remover fundo branco”** no envio (vira PNG
+transparente, inclusive junto do ajuste ao tamanho); foto que já vem com
+fundo próprio é para o modo **“foto na página toda”**. Nada é bloqueado —
+é orientação com ferramenta junto.
 
 ## Limitação honesta da v1
 
@@ -102,7 +114,7 @@ lib/
   templates.ts        modelos iniciais por segmento
   store.ts            persistência (localStorage hoje, Supabase amanhã)
   sound.ts            som de papel (WebAudio)
-  image.ts            redimensiona imagem enviada
+  image.ts            upload: ajuste ao tamanho, remover fundo branco, medir
 docs/
   ARQUITETURA.md      fase 2: schema do banco e o que muda no código
   DEPLOY.md           opções free/quase free, passo a passo
