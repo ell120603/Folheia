@@ -34,12 +34,25 @@ npm run build
 npm run start
 ```
 
+### Com Docker (mais fácil para testar)
+
+Requisito: Docker com Compose. Na pasta do projeto:
+
+```bash
+docker compose up --build
+```
+
+Abra <http://localhost:3000>. Para parar: `Ctrl+C` e depois
+`docker compose down`. A imagem usa Node 20 e o build `standalone` do
+Next.js; rodar sem Docker continua igual.
+
 ## O que tem em cada tela
 
 - **`/` — Painel (dashboard):** resumo com total de catálogos, visualizações,
   cliques no WhatsApp e páginas; gráfico das visualizações dos últimos 7 dias;
-  lista dos seus catálogos com copiar link, abrir, editar, duplicar, excluir e
-  publicar/despublicar.
+  lista dos seus catálogos com copiar link, **QR Code/compartilhar** (baixar
+  PNG do QR, compartilhar no WhatsApp com texto pronto), **estatísticas**,
+  abrir, editar, duplicar, excluir e publicar/despublicar.
 - **`/novo` — Criar catálogo:** escolha o **segmento do negócio** (Beleza &
   cosméticos, Moda & acessórios, Comida & delivery, Joias & relógios, Casa &
   móveis, Serviços, **Informativo / institucional** — sem preços, só
@@ -62,12 +75,27 @@ npm run start
   tema (fundo em cor sólida, gradiente ou imagem própria, cores, fonte);
   painéis de **sons** e **efeitos** (abaixo); tamanho, slug do link,
   WhatsApp e validade da promoção; **prévia ao vivo** do livro ao lado;
-  salvamento automático. Páginas podem ser **duplicadas** com um clique.
+  salvamento automático. Páginas podem ser **duplicadas**, **arrastadas**
+  para reordenar (botões ↑↓ seguem no celular) e toda edição tem
+  **desfazer/refazer** (botões ou Ctrl+Z / Ctrl+Shift+Z). A prévia alterna
+  **desktop/celular**. Também no editor: **importar itens em massa**
+  (colar lista ou subir .csv: nome; preço de; preço por; descrição),
+  **preço em massa** (desconto Black Friday movendo o preço atual para o
+  “de”, percentual nos dois ou remover preços, com confirmação e desfazer),
+  **variantes** por item (nome + preço, o cliente escolhe e a mensagem do
+  WhatsApp acompanha), **esgotado** (selo sobre a foto, preço riscado, botão
+  “Avise-me quando voltar”), **categoria** do item e página de **seção**
+  divisória.
 - **`/c/[slug]` — Catálogo público:** o livro folheável que o cliente vê.
   Vira clicando, com botões, setas do teclado ou deslizando o dedo no celular
-  (no celular vira página única). Tem **índice clicável** das páginas e botão
-  flutuante de WhatsApp opcional. Registra 1 visualização por sessão e conta
-  os cliques no botão de WhatsApp.
+  (no celular vira página única). Tem **índice clicável**, **busca dentro do
+  catálogo** (produto, descrição ou categoria, pula direto para a página) e
+  botão flutuante de WhatsApp opcional. Registra 1 visualização por sessão e
+  conta cliques de WhatsApp e aberturas de “Saiba mais”, com a página de origem.
+- **`/stats/[id]` — Estatísticas do catálogo:** visualizações dos últimos
+  14 dias, total de visualizações, cliques no WhatsApp, aberturas de
+  “Saiba mais”, taxa de clique e páginas/itens mais clicados (cliques novos
+  guardam a página; antigos não tinham essa informação).
 
 ### Sons de virar página
 
@@ -118,6 +146,20 @@ Em qualquer página dá para:
   contador de caracteres avisa quando vale diminuir a fonte, usar duas
   colunas ou dividir em duas páginas (aviso, nunca bloqueio).
 
+### Pop-up “Saiba mais”
+
+Qualquer página pode ter um botão **“Saiba mais”** que abre uma janela com
+texto informativo (ingredientes, modo de uso, condições, garantia), com
+parágrafos e rolagem interna se o texto for longo. Fecha no **X**, clicando
+fora ou com **Esc**. Tudo personalizável por página, em dois grupos no editor:
+
+- **Botão:** texto, posição (baixo-centro, baixo-direita, baixo-esquerda ou
+  topo-direita), estilo (pílula, selo ou só texto), tamanho P/M/G, ícone
+  (ⓘ, + ou ?), cor de fundo e do texto (ou padrão do tema) e pulso suave
+  opcional para chamar atenção.
+- **Janela:** título, texto, estilo (cartão central ou folha subindo de
+  baixo), tamanho P/M/G e cores de fundo/texto (ou padrão do tema).
+
 Temas prontos: Preto & Ouro, Branco clean, Rosa beauty, Verde natural, Azul
 confiança, Vermelho apetite e Grafite urbano — e qualquer cor pode ser
 ajustada na mão.
@@ -159,6 +201,7 @@ app/
   page.tsx            painel / dashboard
   novo/page.tsx       criar catálogo (segmentos, tamanhos, temas)
   editar/[id]/        editor com prévia ao vivo
+  stats/[id]/         estatísticas por catálogo
   c/[slug]/           catálogo público
   globals.css         todo o visual
 components/Book.tsx   livro folheável (prévia + público)
@@ -168,6 +211,7 @@ lib/
   store.ts            persistência (localStorage hoje, Supabase amanhã)
   sound.ts            sons de virar página (WebAudio sintetizado)
   image.ts            upload: ajuste ao tamanho, remover fundo branco, medir
+  bulk.ts             importar itens e preço em massa
 docs/
   ARQUITETURA.md      fase 2: schema do banco e o que muda no código
   DEPLOY.md           opções free/quase free, passo a passo
@@ -180,6 +224,6 @@ docs/
 2. **Fase 2 — Supabase + Vercel:** login de verdade, catálogos e imagens na
    nuvem, link público funcionando para qualquer pessoa, estatísticas reais de
    quem abriu. Ver `docs/ARQUITETURA.md`.
-3. **Fase 3 — extras:** QR code do catálogo, domínio próprio por loja,
-   estatísticas por página (até onde o cliente folheou), importar produtos de
-   planilha, botão "pedir este item" com mensagem pronta no WhatsApp.
+3. **Fase 3 — extras:** domínio próprio por loja, sacola de pedido pelo
+   WhatsApp, exportar PDF/imagens, agendar publicação. (QR code, estatísticas
+   por página, importar de planilha e mensagem pronta já entraram.)

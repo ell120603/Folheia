@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Catalog, ViewEvent } from '@/lib/types';
 import { deleteCatalog, loadCatalogs, loadEvents, saveCatalogs, uid, uniqueSlug } from '@/lib/store';
+import ShareQr from '@/components/ShareQr';
 
 export default function Dashboard() {
   const [catalogs, setCatalogs] = useState<Catalog[] | null>(null);
@@ -156,10 +157,12 @@ export default function Dashboard() {
                     {c.status === 'publicado' && (
                       <Link className="btn btn-small" href={`/c/${c.slug}`}>Abrir</Link>
                     )}
+                    <ShareQr catalog={c} />
                   </div>
                 </div>
                 <div className="catalog-actions">
                   <Link className="btn btn-small btn-primary" href={`/editar/${c.id}`}>Editar</Link>
+                  <Link className="btn btn-small" href={`/stats/${c.id}`}>Estatísticas</Link>
                   <button type="button" className="btn btn-small" onClick={() => toggleStatus(c)}>
                     {c.status === 'publicado' ? 'Despublicar' : 'Publicar'}
                   </button>

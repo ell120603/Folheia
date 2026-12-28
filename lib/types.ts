@@ -1,4 +1,11 @@
-export type PageType = 'capa' | 'produto' | 'texto';
+export type PageType = 'capa' | 'produto' | 'texto' | 'secao';
+export type PopupSize = 'p' | 'm' | 'g';
+export type PopupStyle = 'cartao' | 'folha';
+export type PopupButtonStyle = 'pilula' | 'texto' | 'selo';
+export type PopupButtonPosition = 'baixo-centro' | 'baixo-direita' | 'baixo-esquerda' | 'topo-direita';
+export type PopupButtonIcon = 'nenhum' | 'info' | 'mais' | 'duvida';
+
+export interface Variant { id: string; name: string; price?: string; }
 export type BgMode = 'cor' | 'gradiente' | 'imagem';
 export type FontKind = 'serif' | 'serif-moderna' | 'sans' | 'forte' | 'display' | 'manuscrita' | 'mono';
 export type SoundStyle = 'papel' | 'papel-suave' | 'cartolina' | 'vento' | 'clique' | 'sino' | 'nenhum';
@@ -148,6 +155,26 @@ export interface Page {
   textSize?: TitleSize; // tamanho do corpo do texto; padrão 'm'
   textColumns?: 1 | 2; // duas colunas só em página larga; padrão 1
   textLayout?: TextLayout; // só texto; padrão 'centralizado'
+  // Pop-up informativo "Saiba mais" (qualquer página; desligado por padrão)
+  popupEnabled?: boolean;
+  popupButtonText?: string; // padrão "Saiba mais"
+  popupTitle?: string;
+  popupText?: string; // parágrafos preservados
+  popupColor?: string; // fundo da janela; padrão: página do tema
+  popupTextColor?: string; // padrão: texto do tema
+  popupSize?: PopupSize; // padrão 'm'
+  popupStyle?: PopupStyle; // padrão 'cartao'
+  popupButtonStyle?: PopupButtonStyle; // padrão 'pilula'
+  popupButtonPosition?: PopupButtonPosition; // padrão 'baixo-centro'
+  popupButtonColor?: string; // fundo do botão; padrão: destaque do tema
+  popupButtonTextColor?: string; // padrão: contraste automático
+  popupButtonSize?: TitleSize; // padrão 'm'
+  popupButtonIcon?: PopupButtonIcon; // padrão 'info'
+  popupButtonPulse?: boolean; // pulso suave; padrão desligado
+  // Item: variantes, esgotado e categoria (seções/busca)
+  variants?: Variant[];
+  soldOut?: boolean;
+  category?: string;
 }
 
 export interface Catalog {
@@ -168,8 +195,10 @@ export interface Catalog {
 
 export interface ViewEvent {
   catalogId: string;
-  type: 'view' | 'whatsapp';
+  type: 'view' | 'whatsapp' | 'popup';
   at: string; // ISO
+  pageId?: string; // clique de CTA/pop-up: página de origem (eventos novos)
+  pageTitle?: string;
 }
 
 export const SIZE_PRESETS: CatalogSize[] = [

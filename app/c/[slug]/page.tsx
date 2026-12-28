@@ -51,7 +51,9 @@ export default function CatalogoPublico() {
         <h1>{catalog.title}</h1>
         {catalog.subtitle && <p>{catalog.subtitle}</p>}
       </header>
-      <Book catalog={catalog} onWhatsapp={() => recordEvent(catalog.id, 'whatsapp')} />
+      <Book catalog={catalog}
+        onWhatsapp={(page) => recordEvent(catalog.id, 'whatsapp', page)}
+        onPopup={(page) => recordEvent(catalog.id, 'popup', page)} />
       <p className="public-foot">
         Toque ou clique para folhear · feito com <Link href="/">Folheia</Link>
       </p>

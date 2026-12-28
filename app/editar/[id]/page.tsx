@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import Book from '@/components/Book';
+import ShareQr from '@/components/ShareQr';
 import {
   Catalog, COVER_LAYOUTS, CoverLayout, EXTRA_POSITIONS, EXTRA_STYLES,
   ExtraPosition, ExtraStyle, FONT_OPTIONS, FlipSpeed, FlipStyle,
@@ -14,9 +15,12 @@ import {
 import { playPageSound } from '@/lib/sound';
 import { loadCatalogs, newPage, slugify, upsertCatalog } from '@/lib/store';
 import { fitImageToSize, measureImage, processUpload } from '@/lib/image';
+import {
+  PriceBulkMode, applyPriceBulk, countPriceBulk, importedPages, parseImportText,
+} from '@/lib/bulk';
 
 const TYPE_LABEL: Record<Page['type'], string> = {
-  capa: 'Capa', produto: 'Item', texto: 'Texto',
+  capa: 'Capa', produto: 'Item', texto: 'Texto', secao: 'Seção',
 };
 
 export default function Editor() {
@@ -32,6 +36,18 @@ export default function Editor() {
   const [fitBg, setFitBg] = useState<string | null>(null); // null = cor do tema
   const [removeWhite, setRemoveWhite] = useState(false);
   const [measured, setMeasured] = useState<Record<string, { w: number; h: number } | null>>({});
+  const [previewMode, setPreviewMode] = useState<'desktop' | 'celular'>('desktop');
+  const [dragId, setDragId] = useState<string>('');
+  const [importText, setImportText] = useState('');
+  const [importMsg, setImportMsg] = useState('');
+  const [pricePercent, setPricePercent] = useState('-20');
+  const [priceMode, setPriceMode] = useState<PriceBulkMode>('black-friday');
+  const [canUndo, setCanUndo] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
+  const historyRef = useRef<{ past: Catalog[]; future: Catalog[] }>({ past: [], future: [] });
+  const lastHistoryAt = useRef(0);
+  const undoRef = useRef(() => {});
+  const redoRef = useRef(() => {});
   const saveTimer = useRef<number | null>(null);
   const firstLoad = useRef(true);
 
@@ -66,6 +82,18 @@ export default function Editor() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedPage?.image, catalog?.theme.bgImage]);
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod || e.key.toLowerCase() !== 'z' && e.key.toLowerCase() !== 'y') return;
+      e.preventDefault();
+      if (e.key.toLowerCase() === 'y' || e.shiftKey) redoRef.current();
+      else undoRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   if (notFound) {
     return (
       <main className="shell">
@@ -80,15 +108,51 @@ export default function Editor() {
   if (!catalog) return <main className="shell"><p className="hint">Carregando editor…</p></main>;
 
   const page = catalog.pages.find((p) => p.id === selectedId) ?? catalog.pages[0];
+  const atual: Catalog = catalog;
 
-  const update = (patch: Partial<Catalog>) => setCatalog({ ...catalog, ...patch });
+  function applyCatalog(next: Catalog) {
+    // Histórico em memória da sessão; digitação seguida vira um passo só.
+    const now = Date.now();
+    if (now - lastHistoryAt.current > 800) {
+      historyRef.current.past = [...historyRef.current.past.slice(-59), atual];
+    }
+    lastHistoryAt.current = now;
+    historyRef.current.future = [];
+    setCanUndo(true);
+    setCanRedo(false);
+    setCatalog(next);
+  }
+  function undo() {
+    const { past, future } = historyRef.current;
+    if (!past.length) return;
+    const prev = past[past.length - 1];
+    historyRef.current = { past: past.slice(0, -1), future: [atual, ...future] };
+    setCanUndo(historyRef.current.past.length > 0);
+    setCanRedo(true);
+    setCatalog(prev);
+    if (!prev.pages.some((x) => x.id === selectedId)) setSelectedId(prev.pages[0]?.id ?? '');
+  }
+  function redo() {
+    const { past, future } = historyRef.current;
+    if (!future.length) return;
+    const next = future[0];
+    historyRef.current = { past: [...past, atual], future: future.slice(1) };
+    setCanUndo(true);
+    setCanRedo(historyRef.current.future.length > 0);
+    setCatalog(next);
+    if (!next.pages.some((x) => x.id === selectedId)) setSelectedId(next.pages[0]?.id ?? '');
+  }
+
+  undoRef.current = undo;
+  redoRef.current = redo;
+  const update = (patch: Partial<Catalog>) => applyCatalog({ ...catalog, ...patch });
   const updateTheme = (patch: Partial<Catalog['theme']>) =>
-    setCatalog({ ...catalog, theme: { ...catalog.theme, ...patch } });
+    applyCatalog({ ...catalog, theme: { ...catalog.theme, ...patch } });
   const updateEffects = (patch: Partial<Catalog['effects']>) =>
-    setCatalog({ ...catalog, effects: { ...catalog.effects, ...patch } });
+    applyCatalog({ ...catalog, effects: { ...catalog.effects, ...patch } });
   const updatePage = (patch: Partial<Page>) => {
     if (!page) return;
-    setCatalog({
+    applyCatalog({
       ...catalog,
       pages: catalog.pages.map((p) => (p.id === page.id ? { ...p, ...patch } : p)),
     });
@@ -103,7 +167,7 @@ export default function Editor() {
     const idx = catalog.pages.findIndex((x) => x.id === selectedId);
     const pages = [...catalog.pages];
     pages.splice(idx >= 0 ? idx + 1 : pages.length, 0, p);
-    setCatalog({ ...catalog, pages });
+    applyCatalog({ ...catalog, pages });
     setSelectedId(p.id);
   }
 
@@ -118,7 +182,7 @@ export default function Editor() {
     };
     const pages = [...catalog.pages];
     pages.splice(idx + 1, 0, copy);
-    setCatalog({ ...catalog, pages });
+    applyCatalog({ ...catalog, pages });
     setSelectedId(copy.id);
   }
 
@@ -126,7 +190,7 @@ export default function Editor() {
     if (!catalog || catalog.pages.length <= 1) return;
     if (!window.confirm('Remover esta página?')) return;
     const pages = catalog.pages.filter((p) => p.id !== id);
-    setCatalog({ ...catalog, pages });
+    applyCatalog({ ...catalog, pages });
     if (selectedId === id) setSelectedId(pages[0].id);
   }
 
@@ -137,7 +201,60 @@ export default function Editor() {
     if (idx < 0 || target < 0 || target >= catalog.pages.length) return;
     const pages = [...catalog.pages];
     [pages[idx], pages[target]] = [pages[target], pages[idx]];
-    setCatalog({ ...catalog, pages });
+    applyCatalog({ ...catalog, pages });
+  }
+
+  const importPreview = parseImportText(importText);
+  function confirmImport() {
+    if (!catalog || !importPreview.items.length) return;
+    const novos = importedPages(importPreview, catalog.theme.defaultPageLayout);
+    const pages = [...catalog.pages];
+    // Itens entram no fim, antes da contracapa (última página de texto).
+    const last = pages[pages.length - 1];
+    const insertAt = last && last.type === 'texto' && pages.length > 1
+      ? pages.length - 1 : pages.length;
+    pages.splice(insertAt, 0, ...novos);
+    applyCatalog({ ...catalog, pages });
+    setSelectedId(novos[0].id);
+    setImportMsg(`${novos.length} item(ns) importado(s)${importPreview.ignored ? ` · ${importPreview.ignored} linha(s) ignorada(s)` : ''}.`);
+    setImportText('');
+  }
+  async function onImportFile(file: File | undefined) {
+    if (!file) return;
+    setImportText(await file.text());
+    setImportMsg('');
+  }
+  function confirmPriceBulk() {
+    if (!catalog) return;
+    const percent = Number(pricePercent.replace(',', '.'));
+    if (priceMode !== 'remover' && (!Number.isFinite(percent) || percent === 0 || percent <= -100)) {
+      window.alert('Informe um percentual válido, ex.: -20 para 20% de desconto ou 10 para aumento.');
+      return;
+    }
+    const count = countPriceBulk(catalog.pages, priceMode);
+    if (!count.affected) {
+      window.alert('Nenhum item com preço reconhecível para ajustar.');
+      return;
+    }
+    const label = priceMode === 'remover'
+      ? `Remover os preços de ${count.affected} item(ns)?`
+      : priceMode === 'black-friday'
+        ? `Aplicar ${percent}% em ${count.affected} item(ns)? O preço atual vira o "de" riscado e o novo preço entra no "por".`
+        : `Aplicar ${percent}% nos preços "de" e "por" de ${count.affected} item(ns)?`;
+    if (!window.confirm(`${label}${count.skipped ? ` ${count.skipped} item(ns) com preço não reconhecível fica(m) intacto(s).` : ''} Dá para desfazer com Ctrl+Z.`)) return;
+    const result = applyPriceBulk(catalog.pages, priceMode, percent);
+    applyCatalog({ ...catalog, pages: result.pages });
+  }
+  function dropPage(targetId: string) {
+    if (!catalog || !dragId || dragId === targetId) return;
+    const from = catalog.pages.findIndex((x) => x.id === dragId);
+    const to = catalog.pages.findIndex((x) => x.id === targetId);
+    if (from < 0 || to < 0) return;
+    const pages = [...catalog.pages];
+    const [moved] = pages.splice(from, 1);
+    pages.splice(to, 0, moved);
+    applyCatalog({ ...catalog, pages });
+    setDragId('');
   }
 
   function changeSlug(value: string) {
@@ -206,6 +323,12 @@ export default function Editor() {
         <Link href="/" className="logo">Folhe<b>ia</b></Link>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           <span className="saved-indicator">{saved ? '✓ Salvo' : 'Salvando…'}</span>
+          <button type="button" className="btn" disabled={!canUndo} onClick={undo}
+            title="Desfazer (Ctrl+Z)">↩ Desfazer</button>
+          <button type="button" className="btn" disabled={!canRedo} onClick={redo}
+            title="Refazer (Ctrl+Shift+Z)">↪ Refazer</button>
+          <ShareQr catalog={catalog} />
+          <Link href={`/stats/${catalog.id}`} className="btn">Estatísticas</Link>
           <Link href="/" className="btn">← Painel</Link>
           {catalog.status === 'publicado' && (
             <Link href={`/c/${catalog.slug}`} className="btn">Ver publicado</Link>
@@ -227,8 +350,14 @@ export default function Editor() {
         <section className="pages-col panel">
           <h3>Páginas ({catalog.pages.length})</h3>
           {catalog.pages.map((p, i) => (
-            <div key={p.id} className={`page-item${page?.id === p.id ? ' selected' : ''}`}
+            <div key={p.id} className={`page-item${page?.id === p.id ? ' selected' : ''}${dragId === p.id ? ' dragging' : ''}`}
+              draggable
+              onDragStart={(e) => { setDragId(p.id); e.dataTransfer.effectAllowed = 'move'; }}
+              onDragEnd={() => setDragId('')}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => { e.preventDefault(); dropPage(p.id); }}
               onClick={() => setSelectedId(p.id)} role="button" tabIndex={0}
+              title="Arraste para reordenar (no celular, use ↑ ↓)"
               onKeyDown={(e) => { if (e.key === 'Enter') setSelectedId(p.id); }}>
               <span className="tipo">{i + 1}. {TYPE_LABEL[p.type]}</span>
               <span className="nome">{p.title || '(sem título)'}</span>
@@ -246,9 +375,12 @@ export default function Editor() {
             <button type="button" className="btn btn-small" onClick={() => addPage('capa')}>+ Capa</button>
             <button type="button" className="btn btn-small" onClick={() => addPage('produto')}>+ Item</button>
             <button type="button" className="btn btn-small" onClick={() => addPage('texto')}>+ Texto</button>
+            <button type="button" className="btn btn-small" onClick={() => addPage('secao')}>+ Seção</button>
           </div>
           <p className="hint" style={{ marginTop: 12 }}>
             “Item” serve para produto, prato ou serviço — preço é opcional.
+            “Seção” é a divisória de categoria. Arraste as páginas para
+            reordenar; Ctrl+Z desfaz.
           </p>
         </section>
 
@@ -431,6 +563,47 @@ export default function Editor() {
                         placeholder="Ex.: Oferta, P · M · G, Serve 2 pessoas, Com agendamento"
                         onChange={(e) => updatePage({ badge: e.target.value })} />
                     </div>
+                    <div className="field">
+                      <label>Categoria (opcional)</label>
+                      <input type="text" value={page.category ?? ''}
+                        placeholder="Ex.: Kits, Bebidas, Tamanhos grandes"
+                        onChange={(e) => updatePage({ category: e.target.value })} />
+                      <span className="hint">Aparece na página, no índice e na busca do catálogo público. Combine com uma página de Seção.</span>
+                    </div>
+                    <label className="switch-row">
+                      <span>Esgotado<small>Selo sobre a foto, preço riscado e botão vira “Avise-me quando voltar”</small></span>
+                      <input type="checkbox" checked={page.soldOut ?? false}
+                        onChange={(e) => updatePage({ soldOut: e.target.checked })} />
+                    </label>
+                    <div className="field">
+                      <label>Variantes (tamanho, cor, sabor…)</label>
+                      {(page.variants ?? []).map((v, vi) => (
+                        <div className="variant-row" key={v.id}>
+                          <input type="text" value={v.name} placeholder="Ex.: 30ml, P, Vermelho"
+                            aria-label="Nome da variante"
+                            onChange={(e) => updatePage({
+                              variants: (page.variants ?? []).map((x, xi) => xi === vi ? { ...x, name: e.target.value } : x),
+                            })} />
+                          <input type="text" value={v.price ?? ''} placeholder="Preço (opcional)"
+                            aria-label="Preço da variante"
+                            onChange={(e) => updatePage({
+                              variants: (page.variants ?? []).map((x, xi) => xi === vi ? { ...x, price: e.target.value } : x),
+                            })} />
+                          <button type="button" className="mini-btn" title="Remover variante"
+                            onClick={() => updatePage({
+                              variants: (page.variants ?? []).filter((_, xi) => xi !== vi),
+                            })}>✕</button>
+                        </div>
+                      ))}
+                      <button type="button" className="btn btn-small" style={{ justifySelf: 'start' }}
+                        onClick={() => updatePage({
+                          variants: [...(page.variants ?? []),
+                            { id: `var-${Date.now().toString(36)}-${(page.variants ?? []).length}`, name: '', price: '' }],
+                        })}>
+                        + Adicionar variante
+                      </button>
+                      <span className="hint">O cliente escolhe a variante na página; o preço exibido e a mensagem do WhatsApp acompanham.</span>
+                    </div>
                   </>
                 )}
                 {(page.type === 'texto' || page.type === 'produto') && (
@@ -498,6 +671,159 @@ export default function Editor() {
                       </div>
                     </div>
               </div>
+            </div>
+          )}
+
+          {page && (
+            <div className="panel">
+              <h3>Pop-up “Saiba mais”</h3>
+              <label className="switch-row">
+                <span>Mostrar botão nesta página
+                  <small>Abre uma janela com texto informativo: ingredientes, modo de uso, condições, garantia…</small></span>
+                <input type="checkbox" checked={page.popupEnabled ?? false}
+                  onChange={(e) => updatePage({ popupEnabled: e.target.checked })} />
+              </label>
+              {page.popupEnabled && (
+                <div className="form-grid" style={{ marginTop: 12 }}>
+                  <h4 className="panel-subtitle">Botão</h4>
+                  <div className="field">
+                    <label>Texto do botão</label>
+                    <input type="text" value={page.popupButtonText ?? ''}
+                      placeholder="Saiba mais"
+                      onChange={(e) => updatePage({ popupButtonText: e.target.value })} />
+                  </div>
+                  <div className="row-2">
+                    <div className="field">
+                      <label>Posição na página</label>
+                      <select value={page.popupButtonPosition ?? 'baixo-centro'}
+                        onChange={(e) => updatePage({ popupButtonPosition: e.target.value as Page['popupButtonPosition'] })}>
+                        <option value="baixo-centro">Embaixo, no centro</option>
+                        <option value="baixo-direita">Embaixo, à direita</option>
+                        <option value="baixo-esquerda">Embaixo, à esquerda</option>
+                        <option value="topo-direita">No topo, à direita</option>
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label>Estilo do botão</label>
+                      <select value={page.popupButtonStyle ?? 'pilula'}
+                        onChange={(e) => updatePage({ popupButtonStyle: e.target.value as Page['popupButtonStyle'] })}>
+                        <option value="pilula">Pílula</option>
+                        <option value="selo">Selo</option>
+                        <option value="texto">Só texto</option>
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label>Tamanho do botão</label>
+                      <div className="choice-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+                        {([['p', 'P'], ['m', 'M'], ['g', 'G']] as [TitleSize, string][]).map(([v, name]) => (
+                          <button key={v} type="button"
+                            className={`choice${(page.popupButtonSize ?? 'm') === v ? ' selected' : ''}`}
+                            onClick={() => updatePage({ popupButtonSize: v })}><b>{name}</b></button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="field">
+                      <label>Ícone antes do texto</label>
+                      <select value={page.popupButtonIcon ?? 'info'}
+                        onChange={(e) => updatePage({ popupButtonIcon: e.target.value as Page['popupButtonIcon'] })}>
+                        <option value="info">ⓘ informação</option>
+                        <option value="mais">+ mais</option>
+                        <option value="duvida">? dúvida</option>
+                        <option value="nenhum">Nenhum</option>
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label>Cor de fundo do botão</label>
+                      <div className="color-row">
+                        <input type="color" value={page.popupButtonColor ?? catalog.theme.accent}
+                          onChange={(e) => updatePage({ popupButtonColor: e.target.value })} />
+                        <span>{page.popupButtonColor ?? 'destaque do tema'}</span>
+                        {page.popupButtonColor && (
+                          <button type="button" className="btn btn-small"
+                            onClick={() => updatePage({ popupButtonColor: undefined })}>Padrão</button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="field">
+                      <label>Cor do texto do botão</label>
+                      <div className="color-row">
+                        <input type="color" value={page.popupButtonTextColor ?? '#14100a'}
+                          onChange={(e) => updatePage({ popupButtonTextColor: e.target.value })} />
+                        <span>{page.popupButtonTextColor ?? 'contraste automático'}</span>
+                        {page.popupButtonTextColor && (
+                          <button type="button" className="btn btn-small"
+                            onClick={() => updatePage({ popupButtonTextColor: undefined })}>Padrão</button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <label className="switch-row">
+                    <span>Pulso suave para chamar atenção<small>Animação discreta no botão; desligado por padrão</small></span>
+                    <input type="checkbox" checked={page.popupButtonPulse ?? false}
+                      onChange={(e) => updatePage({ popupButtonPulse: e.target.checked })} />
+                  </label>
+                  <h4 className="panel-subtitle">Janela do pop-up</h4>
+                  <div className="field">
+                    <label>Título da janela</label>
+                    <input type="text" value={page.popupTitle ?? ''}
+                      placeholder={page.title || 'Título do pop-up'}
+                      onChange={(e) => updatePage({ popupTitle: e.target.value })} />
+                  </div>
+                  <div className="field">
+                    <label>Texto da janela</label>
+                    <textarea rows={6} value={page.popupText ?? ''}
+                      placeholder={'Ingredientes, modo de uso, condições, garantia…\nCada quebra de linha vira um parágrafo.'}
+                      onChange={(e) => updatePage({ popupText: e.target.value })} />
+                    <span className="hint">Texto longo rola por dentro da janela. Fecha no X, clicando fora ou com Esc.</span>
+                  </div>
+                  <div className="row-2">
+                    <div className="field">
+                      <label>Estilo da janela</label>
+                      <div className="choice-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
+                        {([['cartao', 'Cartão', 'Centralizado na tela'], ['folha', 'Folha', 'Sobe de baixo']] as const).map(([v, name, hint]) => (
+                          <button key={v} type="button"
+                            className={`choice${(page.popupStyle ?? 'cartao') === v ? ' selected' : ''}`}
+                            onClick={() => updatePage({ popupStyle: v })}><b>{name}</b><span>{hint}</span></button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="field">
+                      <label>Tamanho da janela</label>
+                      <div className="choice-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+                        {([['p', 'P'], ['m', 'M'], ['g', 'G']] as [TitleSize, string][]).map(([v, name]) => (
+                          <button key={v} type="button"
+                            className={`choice${(page.popupSize ?? 'm') === v ? ' selected' : ''}`}
+                            onClick={() => updatePage({ popupSize: v })}><b>{name}</b></button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="field">
+                      <label>Cor de fundo da janela</label>
+                      <div className="color-row">
+                        <input type="color" value={page.popupColor ?? catalog.theme.pageBg}
+                          onChange={(e) => updatePage({ popupColor: e.target.value })} />
+                        <span>{page.popupColor ?? 'página do tema'}</span>
+                        {page.popupColor && (
+                          <button type="button" className="btn btn-small"
+                            onClick={() => updatePage({ popupColor: undefined })}>Padrão</button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="field">
+                      <label>Cor do texto da janela</label>
+                      <div className="color-row">
+                        <input type="color" value={page.popupTextColor ?? catalog.theme.text}
+                          onChange={(e) => updatePage({ popupTextColor: e.target.value })} />
+                        <span>{page.popupTextColor ?? 'texto do tema'}</span>
+                        {page.popupTextColor && (
+                          <button type="button" className="btn btn-small"
+                            onClick={() => updatePage({ popupTextColor: undefined })}>Padrão</button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -677,6 +1003,86 @@ export default function Editor() {
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+
+          <div className="panel">
+            <h3>Importar itens em massa</h3>
+            <div className="form-grid">
+              <div className="field">
+                <label>Cole a lista (uma linha por item)</label>
+                <textarea rows={5} value={importText}
+                  placeholder={'Nome; preço de; preço por; descrição\nKit Escova; 310,00; 230,00; Promoção pix\nShampoo detox;; 55,00'}
+                  onChange={(e) => { setImportText(e.target.value); setImportMsg(''); }} />
+                <span className="hint">
+                  Separadores: ; , ou tab. Só o nome é obrigatório. Cabeçalho
+                  opcional (nome; preço; descrição). Itens entram no fim do
+                  catálogo, antes da contracapa.
+                </span>
+              </div>
+              <div className="field">
+                <label>Ou suba um arquivo .csv</label>
+                <input type="file" accept=".csv,text/csv,text/plain"
+                  onChange={(e) => onImportFile(e.target.files?.[0])} />
+              </div>
+              {importText.trim() && (
+                <p className="hint">
+                  Prévia: <b>{importPreview.items.length} item(ns)</b> serão criados
+                  {importPreview.ignored > 0 && <> · {importPreview.ignored} linha(s) ignorada(s)</>}.
+                </p>
+              )}
+              {importMsg && <p className="hint" style={{ color: 'var(--ok)' }}>{importMsg}</p>}
+              <button type="button" className="btn btn-primary" style={{ justifySelf: 'start' }}
+                disabled={!importPreview.items.length} onClick={confirmImport}>
+                Importar {importPreview.items.length || ''} item(ns)
+              </button>
+            </div>
+          </div>
+
+          <div className="panel">
+            <h3>Preço em massa</h3>
+            <div className="form-grid">
+              <div className="field">
+                <label>Modo</label>
+                <div className="choice-grid">
+                  <button type="button"
+                    className={`choice${priceMode === 'black-friday' ? ' selected' : ''}`}
+                    onClick={() => setPriceMode('black-friday')}>
+                    <b>Desconto (Black Friday)</b>
+                    <span>Preço atual vira o “de” riscado; novo preço no “por”</span>
+                  </button>
+                  <button type="button"
+                    className={`choice${priceMode === 'percentual' ? ' selected' : ''}`}
+                    onClick={() => setPriceMode('percentual')}>
+                    <b>Percentual nos dois</b>
+                    <span>Aplica % no “de” e no “por” (reajuste geral)</span>
+                  </button>
+                  <button type="button"
+                    className={`choice${priceMode === 'remover' ? ' selected' : ''}`}
+                    onClick={() => setPriceMode('remover')}>
+                    <b>Remover preços</b>
+                    <span>Limpa “de” e “por” de todos os itens</span>
+                  </button>
+                </div>
+              </div>
+              {priceMode !== 'remover' && (
+                <div className="field">
+                  <label>Percentual (ex.: -20 = 20% de desconto, 10 = aumento)</label>
+                  <input type="text" inputMode="decimal" value={pricePercent}
+                    onChange={(e) => setPricePercent(e.target.value)} />
+                </div>
+              )}
+              <p className="hint">
+                {countPriceBulk(catalog.pages, priceMode).affected} item(ns) com preço
+                serão afetados
+                {countPriceBulk(catalog.pages, priceMode).skipped > 0
+                  && <> · {countPriceBulk(catalog.pages, priceMode).skipped} com preço não reconhecível fica(m) intacto(s)</>}.
+                Variantes com preço acompanham. Dá para desfazer com Ctrl+Z.
+              </p>
+              <button type="button" className="btn btn-primary" style={{ justifySelf: 'start' }}
+                onClick={confirmPriceBulk}>
+                Aplicar em massa
+              </button>
             </div>
           </div>
 
@@ -956,9 +1362,20 @@ export default function Editor() {
         {/* ------- prévia ------- */}
         <section className="preview-col panel">
           <h3>Prévia ao vivo</h3>
-          <Book catalog={catalog} compact />
+          <div className="choice-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)', marginBottom: 12 }}>
+            <button type="button"
+              className={`choice${previewMode === 'desktop' ? ' selected' : ''}`}
+              onClick={() => setPreviewMode('desktop')}><b>Desktop</b><span>Livro aberto</span></button>
+            <button type="button"
+              className={`choice${previewMode === 'celular' ? ' selected' : ''}`}
+              onClick={() => setPreviewMode('celular')}><b>Celular</b><span>Página única, ~390px</span></button>
+          </div>
+          <div className={previewMode === 'celular' ? 'preview-celular' : ''}>
+            <Book catalog={catalog} compact forceSingle={previewMode === 'celular'} />
+          </div>
           <p className="hint" style={{ marginTop: 10, textAlign: 'center' }}>
             Clique nas páginas para folhear. É assim que o cliente vê.
+            A prévia não muda o catálogo salvo.
           </p>
         </section>
       </div>

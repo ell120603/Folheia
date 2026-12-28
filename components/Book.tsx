@@ -7,7 +7,9 @@ import { playPageSound } from '@/lib/sound';
 interface BookProps {
   catalog: Catalog;
   compact?: boolean;
-  onWhatsapp?: () => void;
+  forceSingle?: boolean; // prévia celular no editor
+  onWhatsapp?: (page?: Page) => void;
+  onPopup?: (page: Page) => void;
 }
 
 const FLIP_MS = { lenta: 1500, normal: 1100, rapida: 650 } as const;
@@ -113,9 +115,12 @@ function Sparkles() {
   );
 }
 
-export function PageView({ catalog, page, pageNumber, onWhatsapp }: {
-  catalog: Catalog; page: Page | null; pageNumber: number; onWhatsapp?: () => void;
+export function PageView({ catalog, page, pageNumber, onWhatsapp, onOpenPopup }: {
+  catalog: Catalog; page: Page | null; pageNumber: number;
+  onWhatsapp?: (page?: Page) => void; onOpenPopup?: (page: Page) => void;
 }) {
+  const [variantIdx, setVariantIdx] = useState(0);
+  useEffect(() => { setVariantIdx(0); }, [page?.id]);
   const t = catalog.theme;
   const fx = resolveEffects(catalog.effects);
   const style = {
@@ -128,14 +133,43 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp }: {
   if (!page) return <div className="pg pg-blank" style={style} />;
 
   const wa = catalog.whatsapp.replace(/\D/g, '');
-  const cta = page.ctaLabel ? (
+  const makeCta = (label?: string, message?: string) => (label ? (
     wa ? (
-      <a className="pg-cta" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer"
-        onClick={(e) => { e.stopPropagation(); onWhatsapp?.(); }}>
-        {page.ctaLabel}
+      <a className="pg-cta"
+        href={`https://wa.me/${wa}${message ? `?text=${encodeURIComponent(message)}` : ''}`}
+        target="_blank" rel="noreferrer"
+        onClick={(e) => { e.stopPropagation(); onWhatsapp?.(page); }}>
+        {label}
       </a>
-    ) : <span className="pg-cta">{page.ctaLabel}</span>
-  ) : null;
+    ) : <span className="pg-cta">{label}</span>
+  ) : null);
+  const cta = makeCta(page.ctaLabel);
+
+  // Botão "Saiba mais" personalizável (posição/cor/tamanho/ícone/pulso)
+  const popupBtn = page.popupEnabled ? (() => {
+    const bg = page.popupButtonColor ?? t.accent;
+    const m = bg.replace('#', '');
+    const lum = m.length >= 6
+      ? (0.2126 * parseInt(m.slice(0, 2), 16)
+        + 0.7152 * parseInt(m.slice(2, 4), 16)
+        + 0.0722 * parseInt(m.slice(4, 6), 16)) / 255
+      : 1;
+    const icon = page.popupButtonIcon ?? 'info';
+    const iconChar = icon === 'info' ? 'i' : icon === 'mais' ? '+' : icon === 'duvida' ? '?' : '';
+    const styleBtn = page.popupButtonStyle ?? 'pilula';
+    return (
+      <button type="button"
+        className={`popup-btn popup-btn-${styleBtn} popup-pos-${page.popupButtonPosition ?? 'baixo-centro'} popup-btn-tam-${page.popupButtonSize ?? 'm'}${page.popupButtonPulse ? ' popup-pulso' : ''}`}
+        style={styleBtn === 'texto'
+          ? { color: page.popupButtonTextColor ?? page.popupButtonColor ?? t.accent }
+          : { background: bg, color: page.popupButtonTextColor ?? (lum > 0.55 ? '#14100a' : '#fff') }}
+        onClick={(e) => { e.stopPropagation(); onOpenPopup?.(page); }}
+        aria-haspopup="dialog">
+        {iconChar && <span className="popup-btn-icone" aria-hidden>{iconChar}</span>}
+        {page.popupButtonText?.trim() || 'Saiba mais'}
+      </button>
+    );
+  })() : null;
 
   const shine = fx.shine && (
     <div className={`capa-brilho brilho-${fx.shineSpeed}`} aria-hidden />
@@ -165,6 +199,7 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp }: {
           <h2 className={titleClass} style={titleStyle}>{page.title}</h2>
           {page.description && <p className="capa-sub">{page.description}</p>}
           {rodape}
+          {popupBtn}
           {extra}
         </div>
       );
@@ -184,6 +219,7 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp }: {
             {page.description && <p className="capa-sub">{page.description}</p>}
           </div>
           {rodape}
+          {popupBtn}
           {extra}
         </div>
       );
@@ -212,6 +248,7 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp }: {
         <h2 className={titleClass} style={titleStyle}>{page.title}</h2>
         {page.description && <p className="capa-sub">{page.description}</p>}
         {rodape}
+        {popupBtn}
         {extra}
       </div>
     );
@@ -253,6 +290,33 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp }: {
           {page.description && <CorpoTexto page={page} />}
           {cta}
         </div>
+        {popupBtn}
+        {extra}
+        {pageNum}
+      </div>
+    );
+  }
+
+  if (page.type === 'secao') {
+    return (
+      <div className={`pg pg-secao${posClass}`}
+        style={{ ...style, background: themeBackground(catalog), color: textOnTheme(catalog) }}>
+        {page.image && (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="capa-foto-fundo" src={page.image} alt="" style={frameStyle(page)} />
+            <div className="capa-veu capa-veu-suave" aria-hidden />
+          </>
+        )}
+        {shine}
+        {fx.sparkles && <Sparkles />}
+        {overlays}
+        <div className="secao-conteudo">
+          <span className="secao-rotulo">Categoria</span>
+          <h2>{page.title}</h2>
+          {page.description && <p>{page.description}</p>}
+        </div>
+        {popupBtn}
         {extra}
         {pageNum}
       </div>
@@ -264,23 +328,45 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp }: {
   const align = page.align ?? (layout === 'centralizado' ? 'centro' : 'esquerda');
   const fotoTotal = layout === 'foto-total' || (layout === 'padrao' && page.imageMode === 'cover' && !!page.image);
   const informativo = layout === 'informativo';
+  const variants = page.variants ?? [];
+  const variant = variants[Math.min(variantIdx, Math.max(0, variants.length - 1))];
+  const displayPrice = variant?.price?.trim() ? variant.price : page.price;
+  const ctaProduto = page.soldOut
+    ? makeCta(page.ctaLabel || 'Avise-me quando voltar',
+        `Olá! O item "${page.title}" está esgotado no catálogo. Pode me avisar quando voltar?`)
+    : makeCta(
+        page.ctaLabel || (variants.length ? 'Pedir pelo WhatsApp' : undefined),
+        `Olá! Tenho interesse em "${page.title}"${variant ? ` (${variant.name})` : ''}${displayPrice ? ` — ${displayPrice}` : ''}.`,
+      );
   const info = (
     <div className={`pg-info align-${align}`}>
+      {page.category?.trim() && <span className="pg-categoria">{page.category}</span>}
       <h3>{page.title}</h3>
       {page.description && (informativo ? (
         <CorpoTexto page={page} />
       ) : (
         <div className="pg-desc"><Paragraphs text={page.description} /></div>
       ))}
-      {(page.priceFrom || page.price) && (
-        <div className="pg-preco">
+      {variants.length > 0 && (
+        <div className="pg-variantes" role="group" aria-label="Opções do item">
+          {variants.map((v, i) => (
+            <button key={v.id} type="button"
+              className={`pg-variante${i === variantIdx ? ' selected' : ''}`}
+              onClick={(e) => { e.stopPropagation(); setVariantIdx(i); }}>
+              {v.name}
+            </button>
+          ))}
+        </div>
+      )}
+      {(page.priceFrom || displayPrice) && (
+        <div className={`pg-preco${page.soldOut ? ' esgotado' : ''}`}>
           {page.priceFrom && <del>{page.priceFrom}</del>}
-          {page.price && (
-            <b style={t.priceColor ? { color: t.priceColor } : undefined}>{page.price}</b>
+          {displayPrice && (
+            <b style={t.priceColor ? { color: t.priceColor } : undefined}>{displayPrice}</b>
           )}
         </div>
       )}
-      {cta}
+      {ctaProduto}
       {catalog.promoNote && <p className="pg-promo">{catalog.promoNote}</p>}
     </div>
   );
@@ -289,7 +375,7 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp }: {
       {page.image ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={page.image} alt={page.title}
-          className={fx.zoom && !(page.imageZoom && page.imageZoom > 1) ? 'com-zoom' : ''}
+          className={`${fx.zoom && !(page.imageZoom && page.imageZoom > 1) ? 'com-zoom' : ''}${page.soldOut ? ' foto-esgotada' : ''}`}
           style={{
             objectFit: fotoTotal || page.imageMode === 'cover' ? 'cover' : 'contain',
             ...frameStyle(page),
@@ -297,6 +383,7 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp }: {
       ) : informativo ? null : (
         <div className="pg-sem-foto">Sem foto — adicione no editor</div>
       )}
+      {page.soldOut && <span className="pg-esgotado">Esgotado</span>}
       {page.badge && (
         <span className="pg-badge"
           style={t.badgeColor ? { background: t.badgeColor } : undefined}>
@@ -312,13 +399,14 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp }: {
       {info}
       {overlays}
       {fx.pageFrame && <div className="pg-moldura" aria-hidden />}
+      {popupBtn}
       {extra}
       {pageNum}
     </div>
   );
 }
 
-export default function Book({ catalog, compact = false, onWhatsapp }: BookProps) {
+export default function Book({ catalog, compact = false, forceSingle = false, onWhatsapp, onPopup }: BookProps) {
   const pages = catalog.pages;
   const fx = resolveEffects(catalog.effects);
   const flipMs = FLIP_MS[fx.flipSpeed];
@@ -338,11 +426,22 @@ export default function Book({ catalog, compact = false, onWhatsapp }: BookProps
   const [isMobile, setIsMobile] = useState(false);
   const [indexOpen, setIndexOpen] = useState(false);
   const [confetti, setConfetti] = useState(false);
+  const [popupPage, setPopupPage] = useState<Page | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchText, setSearchText] = useState('');
+  const popupCloseRef = useRef<HTMLButtonElement | null>(null);
+  const openPopup = useCallback((page: Page) => {
+    setPopupPage(page);
+    onPopup?.(page);
+  }, [onPopup]);
+  useEffect(() => {
+    if (popupPage) popupCloseRef.current?.focus();
+  }, [popupPage]);
   const touchX = useRef<number | null>(null);
 
   // Deslizar/fade mostram uma página por vez (também no desktop):
   // no livro aberto de duas páginas esses estilos não têm folha para animar.
-  const singleMode = isMobile || fx.flipStyle !== '3d';
+  const singleMode = forceSingle || isMobile || fx.flipStyle !== '3d';
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 700px)');
@@ -396,25 +495,32 @@ export default function Book({ catalog, compact = false, onWhatsapp }: BookProps
 
   const goTo = useCallback((idx: number) => {
     setIndexOpen(false);
+    setSearchOpen(false);
     if (singleMode) { setDir(idx >= single ? 1 : -1); setSingle(idx); return; }
     setFlipped(Math.ceil(idx / 2));
   }, [singleMode, single]);
 
   useEffect(() => {
-    if (compact) return;
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setPopupPage(null); setSearchOpen(false); return; }
+      if (popupPage) return;
       if (e.key === 'ArrowRight') next();
       if (e.key === 'ArrowLeft') prev();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [next, prev, compact]);
+  }, [next, prev, compact, popupPage]);
 
   const ar = catalog.size.w / catalog.size.h;
   const posLabel = singleMode
     ? (single === 0 ? 'Capa' : single === pages.length - 1 ? 'Contracapa' : `Página ${single + 1} de ${pages.length}`)
     : (flipped === 0 ? 'Capa' : flipped === leaves.length ? 'Contracapa' : `Páginas ${flipped * 2}–${flipped * 2 + 1}`);
 
+  const norm = (x: string) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const searchResults = searchText.trim()
+    ? pages.map((p, i) => ({ p, i })).filter(({ p }) =>
+        norm(`${p.title} ${p.description} ${p.category ?? ''}`).includes(norm(searchText.trim())))
+    : [];
   const wa = catalog.whatsapp.replace(/\D/g, '');
   const showIndex = !compact && (catalog.theme.showIndex ?? true) && pages.length > 2;
   const glowColor = fx.ambientGlow === 'dourado'
@@ -455,7 +561,7 @@ export default function Book({ catalog, compact = false, onWhatsapp }: BookProps
         <div
           className={`book-single flip-${fx.flipStyle} dir-${dir > 0 ? 'next' : 'prev'} sombra-${fx.bookShadow}`}
           key={single} onClick={next}>
-          <PageView catalog={catalog} page={pages[single] ?? null} pageNumber={single + 1} onWhatsapp={onWhatsapp} />
+          <PageView catalog={catalog} page={pages[single] ?? null} pageNumber={single + 1} onWhatsapp={onWhatsapp} onOpenPopup={openPopup} />
         </div>
       ) : (
         <div className={`book sombra-${fx.bookShadow}${flipped === 0 ? ' fechado' : flipped === leaves.length ? ' fim' : ' aberto'}`}>
@@ -465,10 +571,10 @@ export default function Book({ catalog, compact = false, onWhatsapp }: BookProps
               style={{ zIndex: i < flipped ? i : leaves.length - i }}
               onClick={() => (i < flipped ? prev() : next())}>
               <div className={`face front${fx.shadow ? ' com-sombra' : ''}`}>
-                <PageView catalog={catalog} page={leaf.front} pageNumber={i * 2 + 1} onWhatsapp={onWhatsapp} />
+                <PageView catalog={catalog} page={leaf.front} pageNumber={i * 2 + 1} onWhatsapp={onWhatsapp} onOpenPopup={openPopup} />
               </div>
               <div className={`face back${fx.shadow ? ' com-sombra' : ''}`}>
-                <PageView catalog={catalog} page={leaf.back} pageNumber={i * 2 + 2} onWhatsapp={onWhatsapp} />
+                <PageView catalog={catalog} page={leaf.back} pageNumber={i * 2 + 2} onWhatsapp={onWhatsapp} onOpenPopup={openPopup} />
               </div>
             </div>
           ))}
@@ -482,6 +588,14 @@ export default function Book({ catalog, compact = false, onWhatsapp }: BookProps
           <button type="button" className="book-index-btn" onClick={() => setIndexOpen(!indexOpen)}
             aria-label="Índice do catálogo" title="Índice">☰</button>
         )}
+        {!compact && pages.length > 2 && (
+          <button type="button" className="book-index-btn" onClick={() => setSearchOpen(!searchOpen)}
+            aria-label="Buscar no catálogo" title="Buscar no catálogo">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden>
+              <circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" strokeLinecap="round" />
+            </svg>
+          </button>
+        )}
         {fx.sound && fx.soundStyle !== 'nenhum' && (
           <button type="button" className="book-mute" onClick={() => setMuted(!muted)}
             aria-label={muted ? 'Ligar som' : 'Desligar som'} title="Som ao virar a página">
@@ -494,11 +608,56 @@ export default function Book({ catalog, compact = false, onWhatsapp }: BookProps
           {pages.map((p, i) => (
             <button key={p.id} type="button" onClick={() => goTo(i)}>
               <span>{i + 1}</span>
-              <b>{p.title || (p.type === 'capa' ? 'Capa' : p.type === 'texto' ? 'Texto' : 'Item')}</b>
-              <small>{p.type === 'capa' ? 'Capa' : p.type === 'texto' ? 'Texto' : 'Item'}</small>
+              <b>{p.title || (p.type === 'capa' ? 'Capa' : p.type === 'texto' ? 'Texto' : p.type === 'secao' ? 'Seção' : 'Item')}</b>
+              <small>{p.type === 'capa' ? 'Capa' : p.type === 'texto' ? 'Texto' : p.type === 'secao' ? 'Seção' : (p.category || 'Item')}</small>
             </button>
           ))}
         </nav>
+      )}
+      {searchOpen && !compact && (
+        <div className="book-search" role="search">
+          <input type="search" autoFocus value={searchText}
+            placeholder="Buscar produto, categoria…"
+            aria-label="Buscar no catálogo"
+            onChange={(e) => setSearchText(e.target.value)} />
+          {searchText.trim() && (
+            searchResults.length ? (
+              <div className="book-search-results">
+                {searchResults.map(({ p, i }) => (
+                  <button key={p.id} type="button" onClick={() => goTo(i)}>
+                    <span>{i + 1}</span>
+                    <b>{p.title || 'Sem título'}</b>
+                    <small>{p.category || (p.type === 'secao' ? 'Seção' : p.type === 'capa' ? 'Capa' : p.type === 'texto' ? 'Texto' : 'Item')}</small>
+                  </button>
+                ))}
+              </div>
+            ) : <p className="hint">Nada encontrado para “{searchText.trim()}”.</p>
+          )}
+        </div>
+      )}
+      {popupPage && (
+        <div className="popup-backdrop" onClick={() => setPopupPage(null)}>
+          <div
+            className={`popup-janela popup-${popupPage.popupStyle ?? 'cartao'} popup-tam-${popupPage.popupSize ?? 'm'}`}
+            role="dialog" aria-modal="true"
+            aria-label={popupPage.popupTitle?.trim() || popupPage.title || 'Saiba mais'}
+            style={{
+              background: popupPage.popupColor ?? catalog.theme.pageBg,
+              color: popupPage.popupTextColor ?? catalog.theme.text,
+              fontFamily: FONT_STACKS[catalog.theme.font] ?? FONT_STACKS.serif,
+            }}
+            onClick={(e) => e.stopPropagation()}>
+            <button type="button" ref={popupCloseRef} className="popup-fechar"
+              aria-label="Fechar" title="Fechar"
+              onClick={() => setPopupPage(null)}>×</button>
+            {(popupPage.popupTitle?.trim() || popupPage.title) && (
+              <h3>{popupPage.popupTitle?.trim() || popupPage.title}</h3>
+            )}
+            <div className="popup-corpo">
+              <Paragraphs text={popupPage.popupText?.trim() || popupPage.description || ''} />
+            </div>
+          </div>
+        </div>
       )}
       {!compact && catalog.theme.floatingWhatsapp && wa && (
         <a className="wa-float" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer"

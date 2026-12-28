@@ -82,15 +82,27 @@ export function loadEvents(): ViewEvent[] {
   return read<ViewEvent[]>(EVENTS_KEY) ?? [];
 }
 
-export function recordEvent(catalogId: string, type: ViewEvent['type']): void {
+export function recordEvent(
+  catalogId: string, type: ViewEvent['type'], page?: Page,
+): void {
   const events = loadEvents();
-  events.push({ catalogId, type, at: new Date().toISOString() });
+  events.push({
+    catalogId, type, at: new Date().toISOString(),
+    ...(page ? { pageId: page.id, pageTitle: page.title } : {}),
+  });
   write(EVENTS_KEY, events.slice(-5000));
 }
 
 export function newPage(type: Page['type']): Page {
   if (type === 'capa') {
     return { id: uid(), type, title: 'Título da capa', description: 'Subtítulo da capa', imageMode: 'contain', coverLayout: 'classica', titleSize: 'm' };
+  }
+  if (type === 'secao') {
+    return {
+      id: uid(), type, title: 'Nova seção',
+      description: 'Itens desta categoria nas páginas seguintes.',
+      imageMode: 'cover',
+    };
   }
   if (type === 'texto') {
     return {
@@ -143,11 +155,29 @@ function seedCatalog(): Catalog {
         description: 'Uma empresa comprometida com sua beleza e autoestima. Beleza com paixão!',
         image: 'https://catalogoblack.vercel.app/assets/logo.png', imageMode: 'contain',
       },
-      product('Kit Escova Orgânica Matizada', 'prod29black.jpeg', 'R$ 310,00', 'R$ 230,00'),
+      {
+        id: uid(), type: 'secao', title: 'Kits em oferta',
+        description: 'Kits completos com preço especial de Black Friday.',
+        imageMode: 'cover', category: 'Kits',
+      },
+      {
+        ...product('Kit Escova Orgânica Matizada', 'prod29black.jpeg', 'R$ 310,00', 'R$ 230,00'),
+        category: 'Kits',
+        popupEnabled: true, popupButtonText: 'Saiba mais', popupButtonIcon: 'info',
+        popupTitle: 'Kit Escova Orgânica Matizada',
+        popupText: 'Kit completo para alinhamento e matização em casa.\n\nPromoção válida para pagamento pix, dinheiro ou cartão, de 24 a 30/11/2026. Consulte a disponibilidade pelo WhatsApp.',
+      },
       product('Kit Reconstrutor Acid', 'prod1black.jpeg', 'R$ 170,00', 'R$ 140,00'),
       product('Kit Nutrição Ouro', 'prodblackou.jpeg', 'R$ 330,00', 'R$ 219,00'),
       product('Kit Matizador 1L', 'prod11black.jpeg', 'R$ 160,00', 'R$ 119,00'),
-      product('Argan ou Sérum 30ml', 'argan30.jpeg', 'R$ 240,00', 'R$ 150,00'),
+      {
+        ...product('Argan ou Sérum', 'argan30.jpeg', 'R$ 240,00', 'R$ 150,00'),
+        category: 'Finalizadores',
+        variants: [
+          { id: uid(), name: '30ml', price: 'R$ 150,00' },
+          { id: uid(), name: '60ml', price: 'R$ 198,00' },
+        ],
+      },
       product('Shampoo detox 1L', 'prod14black.jpeg', 'R$ 75,00', 'R$ 55,00'),
       {
         id: uid(), type: 'texto', title: 'Fale com a gente',

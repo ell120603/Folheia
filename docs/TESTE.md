@@ -27,6 +27,17 @@ npm run dev
 
 Abrir **http://localhost:3000** no navegador. Para parar: `Ctrl+C` no terminal.
 
+### Ou com Docker (mais fácil)
+
+Requisito: Docker com Compose.
+
+```bash
+docker compose up --build
+```
+
+Abrir **http://localhost:3000**. Para parar: `Ctrl+C` e depois
+`docker compose down`.
+
 ## Checklist
 
 ### 1. Dashboard
@@ -91,6 +102,32 @@ Abrir **http://localhost:3000** no navegador. Para parar: `Ctrl+C` no terminal.
 ### 9. Conferir estatísticas
 - [ ] Voltar ao dashboard (`localhost:3000`) → visualizações do catálogo aumentaram depois de abrir o link público.
 - [ ] Clicar num botão de WhatsApp do catálogo público e voltar → cliques de WhatsApp também sobem.
+- [ ] No dashboard, **Estatísticas** do catálogo → gráfico de 14 dias, totais, taxa de clique e páginas mais clicadas (cliques novos guardam a página).
+
+### 10. Pop-up “Saiba mais” (botão + janela personalizáveis)
+- [ ] No editor, selecionar um item → painel **Pop-up “Saiba mais”** → ligar → botão aparece na prévia, embaixo no centro.
+- [ ] Grupo **Botão**: trocar texto, posição (4 cantos/centro), estilo (pílula/selo/só texto), tamanho P/M/G, ícone (ⓘ/+/ ?/nenhum), cores e **pulso** → prévia acompanha na hora.
+- [ ] Grupo **Janela**: título e texto longo em parágrafos, estilo **cartão** e **folha**, tamanho P/M/G e cores → clicar no botão na prévia abre a janela.
+- [ ] Fechar de três jeitos: **X**, clicando fora e **Esc** → fecha nos três; folhear continua funcionando fora do botão.
+- [ ] No catálogo público, abrir o pop-up e voltar às **Estatísticas** → aberturas de “Saiba mais” sobem, com a página na lista de mais clicadas.
+
+### 11. Importar itens + preço em massa
+- [ ] Painel **Importar itens em massa** → colar 3 linhas `Nome; 310,00; 230,00; descrição` → prévia mostra quantos itens serão criados → **Importar** → páginas entram antes da contracapa.
+- [ ] Subir um arquivo `.csv` com cabeçalho `nome;preco;descricao` → prévia conta certo, linha sem nome é ignorada e contada.
+- [ ] Painel **Preço em massa** → modo **Desconto (Black Friday)**, percentual `-20` → confirmação mostra quantos itens serão afetados → aplicar → preço atual vira “de” riscado e o “por” cai 20%.
+- [ ] **Ctrl+Z** desfaz o ajuste em massa; **Ctrl+Shift+Z** refaz. Testar também percentual nos dois e remover preços.
+
+### 12. Reordenar, prévia celular, variantes, esgotado, seção e busca
+- [ ] **Arrastar** uma página na lista para outra posição → ordem muda; botões ↑↓ continuam funcionando.
+- [ ] Na **Prévia ao vivo**, alternar **Desktop ↔ Celular** → celular mostra página única em ~390px; voltar restaura o livro aberto.
+- [ ] Num item, adicionar **variantes** (ex.: 30ml R$ 150, 60ml R$ 198) → na prévia/público, tocar na variante troca o preço exibido.
+- [ ] Ligar **Esgotado** num item → selo sobre a foto, preço riscado, botão vira “Avise-me quando voltar”.
+- [ ] Adicionar página **+ Seção** e preencher **categoria** nos itens → seção aparece no índice do público.
+- [ ] No catálogo público, botão de **busca** (lupa) → digitar parte do nome/categoria → tocar no resultado pula direto para a página.
+
+### 13. QR Code e compartilhar
+- [ ] No dashboard, **QR Code / compartilhar** num catálogo → QR aparece com o link público; **Baixar QR (PNG)** baixa a imagem.
+- [ ] **Compartilhar no WhatsApp** → abre com texto pronto (título + link); **Copiar link** copia a URL completa.
 
 ## Limites conhecidos desta versão
 
