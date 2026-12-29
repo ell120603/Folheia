@@ -152,6 +152,9 @@ export interface Page {
   // Foto: dimensões gravadas no upload e reenquadramento ao vivo (CSS)
   imageW?: number;
   imageH?: number;
+  // Foto antes de remover o fundo branco (JPEG): desmarcar a opção restaura.
+  // Ausente = fundo não removido (ou original grande demais para guardar).
+  imageOriginal?: string;
   imageZoom?: number; // 1–2.5
   imagePosX?: number; // 0–100
   imagePosY?: number; // 0–100
@@ -195,6 +198,7 @@ export interface Page {
   category?: string;
   // Logo livre da capa (posição do centro em % da página; tamanho = largura %)
   coverLogo?: string;
+  coverLogoOriginal?: string; // logo antes da remoção de fundo branco
   coverLogoX?: number; // 0–100, padrão 50
   coverLogoY?: number; // 0–100, padrão 18
   coverLogoSize?: number; // 8–80 (% da largura), padrão 32

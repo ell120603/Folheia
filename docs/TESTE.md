@@ -71,6 +71,7 @@ Abrir **http://localhost:3000**. Para parar: `Ctrl+C` e depois
 - [ ] Selecionar um item → painel **Envio de foto** → **Enviar foto** abre o seletor no primeiro clique → enviar uma foto qualquer → dimensões mostram **Foto: 800×1000 · Página: 800×1000** (ou o tamanho escolhido).
 - [ ] Alternar **Cortar / Completar** e enviar de novo → cortar preenche a página; completar mostra a foto inteira com bordas na cor escolhida.
 - [ ] Enviar foto de produto em **fundo branco** com **Remover fundo branco** ligado → fundo some e o fundo do tema aparece atrás do produto.
+- [ ] Com a foto já enviada e a opção desligada, **marcar** Remover fundo branco → aplica na foto atual na hora; **desmarcar** restaura o original. Idem para o logo da capa.
 - [ ] Mexer nos sliders de **zoom e posição** → foto reenquadra ao vivo na prévia, sem reenviar.
 - [ ] Trocar **foto encaixada ↔ foto na página toda** → encaixada mostra o fundo do tema; página toda cobre tudo.
 
@@ -155,7 +156,7 @@ Abrir **http://localhost:3000**. Para parar: `Ctrl+C` e depois
 ## Limites conhecidos desta versão
 
 - Rodando local sem `DATABASE_URL`, catálogos e estatísticas ficam no **navegador** (localStorage) e o link público só abre no mesmo navegador. Em produção com banco, o link abre para qualquer pessoa — ver `docs/PRODUCAO.md`.
-- Remover fundo branco é por cor: produto branco sobre fundo branco pode perder partes claras.
+- Remover fundo branco é por flood fill das bordas: branco dentro do produto (rótulo claro) fica; produto claro encostado no fundo pode perder partes, e a sombra suave sai junto.
 
 
 ### 16. Produção (banco + link público)

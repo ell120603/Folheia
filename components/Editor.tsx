@@ -19,7 +19,9 @@ import {
 import { playPageSound } from '@/lib/sound';
 import { newPage, slugify } from '@/lib/store';
 import { getCatalog, listCatalogs, saveCatalog } from '@/lib/client';
-import { fitImageToSize, measureImage, processUpload } from '@/lib/image';
+import {
+  fitImageToSize, measureImage, processUpload, removeWhiteFromDataUrl,
+} from '@/lib/image';
 import {
   PriceBulkMode, applyPriceBulk, countPriceBulk, importedPages, parseImportText,
 } from '@/lib/bulk';
@@ -660,11 +662,15 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
         // ao vivo para não aplicar duas vezes.
         updatePageById(pageId, {
           image: out.dataUrl, imageW: out.w, imageH: out.h,
+          imageOriginal: removeWhite ? out.originalDataUrl : undefined,
           imageZoom: 1, imagePosX: 50, imagePosY: 50,
         });
       } else {
         const out = await processUpload(file, 1200, { removeWhite });
-        updatePageById(pageId, { image: out.dataUrl, imageW: out.w, imageH: out.h });
+        updatePageById(pageId, {
+          image: out.dataUrl, imageW: out.w, imageH: out.h,
+          imageOriginal: removeWhite ? out.originalDataUrl : undefined,
+        });
       }
     });
   }
@@ -699,7 +705,81 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
     await comUpload('logo', async () => {
       // PNG continua PNG (transparência preservada); reduz p/ não pesar.
       const out = await processUpload(file, 900, { removeWhite: logoRemoveWhite });
-      updatePageById(pageId, { coverLogo: out.dataUrl });
+      updatePageById(pageId, {
+        coverLogo: out.dataUrl,
+        coverLogoOriginal: logoRemoveWhite ? out.originalDataUrl : undefined,
+      });
+    });
+  }
+
+
+  // Marcar "Remover fundo branco" aplica na foto que já está na página
+  // (antes só valia no upload, e parecia quebrado). O original fica
+  // guardado na página: desmarcar restaura. Desfazer/refazer cobre.
+  async function toggleRemoveWhite(marcar: boolean) {
+    setRemoveWhite(marcar);
+    if (!page?.image) return; // sem foto: vale para o próximo envio
+    const pageId = page.id;
+    const atual = baseAtual().pages.find((x) => x.id === pageId) ?? page;
+    if (!atual.image) return;
+    lastHistoryAt.current = 0; // passo próprio no histórico
+    if (!marcar) {
+      if (atual.imageOriginal) {
+        updatePageById(pageId, {
+          image: atual.imageOriginal, imageOriginal: undefined,
+          imageW: undefined, imageH: undefined,
+        });
+      }
+      return;
+    }
+    if (atual.imageOriginal) return; // já removido
+    const origem = atual.image;
+    await comUpload('fundo-branco', async () => {
+      const out = await removeWhiteFromDataUrl(origem);
+      if ((out.removedFraction ?? 0) < 0.005) {
+        window.alert('Não achei fundo branco ligado às bordas dessa foto — ela já pode estar sem fundo. Nada foi alterado.');
+        setRemoveWhite(false);
+        return;
+      }
+      lastHistoryAt.current = 0;
+      updatePageById(pageId, {
+        image: out.dataUrl, imageW: out.w, imageH: out.h,
+        imageOriginal: origem.startsWith('data:') && origem.length <= 700_000
+          ? origem : undefined,
+      });
+    });
+  }
+
+  async function toggleLogoRemoveWhite(marcar: boolean) {
+    setLogoRemoveWhite(marcar);
+    if (!page?.coverLogo) return;
+    const pageId = page.id;
+    const atual = baseAtual().pages.find((x) => x.id === pageId) ?? page;
+    if (!atual.coverLogo) return;
+    lastHistoryAt.current = 0;
+    if (!marcar) {
+      if (atual.coverLogoOriginal) {
+        updatePageById(pageId, {
+          coverLogo: atual.coverLogoOriginal, coverLogoOriginal: undefined,
+        });
+      }
+      return;
+    }
+    if (atual.coverLogoOriginal) return;
+    const origem = atual.coverLogo;
+    await comUpload('fundo-branco-logo', async () => {
+      const out = await removeWhiteFromDataUrl(origem);
+      if ((out.removedFraction ?? 0) < 0.005) {
+        window.alert('Não achei fundo branco ligado às bordas desse logo — ele já pode estar sem fundo. Nada foi alterado.');
+        setLogoRemoveWhite(false);
+        return;
+      }
+      lastHistoryAt.current = 0;
+      updatePageById(pageId, {
+        coverLogo: out.dataUrl,
+        coverLogoOriginal: origem.startsWith('data:') && origem.length <= 700_000
+          ? origem : undefined,
+      });
     });
   }
 
@@ -1219,7 +1299,7 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
                             onChange={(e) => updatePage({ coverLogoY: Number(e.target.value) })} />
                         </div>
                         <button type="button" className="btn btn-small" style={{ justifySelf: 'start' }}
-                          onClick={() => updatePage({ coverLogo: undefined })}>
+                          onClick={() => updatePage({ coverLogo: undefined, coverLogoOriginal: undefined })}>
                           Remover logo
                         </button>
                       </>
@@ -1227,9 +1307,15 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
                   </div>
                   <label className="switch-row">
                     <span>Remover fundo branco do logo
-                      <small>Logo em fundo branco vira transparente ao enviar</small></span>
-                    <input type="checkbox" checked={logoRemoveWhite}
-                      onChange={(e) => setLogoRemoveWhite(e.target.checked)} />
+                      <small>{uploadBusy === 'fundo-branco-logo'
+                        ? 'Removendo o fundo do logo atual…'
+                        : page.coverLogo
+                          ? 'Aplica no logo atual ao marcar; desmarcar restaura o original'
+                          : 'Vale para o próximo logo enviado'}</small></span>
+                    <input type="checkbox"
+                      checked={page.coverLogo ? !!page.coverLogoOriginal || logoRemoveWhite && uploadBusy === 'fundo-branco-logo' : logoRemoveWhite}
+                      disabled={uploadBusy === 'fundo-branco-logo'}
+                      onChange={(e) => void toggleLogoRemoveWhite(e.target.checked)} />
                   </label>
                 </div>
                                     <div className="field">
@@ -1571,6 +1657,7 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
                       <button type="button" className="btn btn-small" style={{ justifySelf: 'start' }}
                         onClick={() => updatePage({
                           image: undefined, imageW: undefined, imageH: undefined,
+                          imageOriginal: undefined,
                           imageZoom: 1, imagePosX: 50, imagePosY: 50,
                         })}>Remover foto</button>
                     )}
@@ -1613,9 +1700,15 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
 
                   <label className="switch-row">
                     <span>Remover fundo branco
-                      <small>Foto com fundo branco vira imagem sem fundo (PNG transparente)</small></span>
-                    <input type="checkbox" checked={removeWhite}
-                      onChange={(e) => setRemoveWhite(e.target.checked)} />
+                      <small>{uploadBusy === 'fundo-branco'
+                        ? 'Removendo o fundo da foto atual…'
+                        : page.image
+                          ? 'Aplica na foto atual ao marcar; desmarcar restaura o original'
+                          : 'Vale para a próxima foto enviada (PNG transparente)'}</small></span>
+                    <input type="checkbox"
+                      checked={page.image ? !!page.imageOriginal || removeWhite && uploadBusy === 'fundo-branco' : removeWhite}
+                      disabled={uploadBusy === 'fundo-branco'}
+                      onChange={(e) => void toggleRemoveWhite(e.target.checked)} />
                   </label>
                   <span className="hint">
                     Regra do modelo pronto: se o fundo do tema aparece atrás do produto,
