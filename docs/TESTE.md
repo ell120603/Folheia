@@ -41,9 +41,9 @@ Abrir **http://localhost:3000**. Para parar: `Ctrl+C` e depois
 ## Checklist
 
 ### 1. Início (dashboard) e menu
-- [ ] Abrir `localhost:3000` → interface **clara** (branco/off-white, texto grafite), menu no topo (**Início · Novo catálogo**), estatísticas, gráfico de 7 dias e o catálogo demo **7bios Beauty — Black Friday** na lista.
+- [ ] Abrir `localhost:3000` → interface **clara** (branco/off-white, texto grafite), barra fina no topo (logo · **Início** · botão **+ Novo catálogo** à direita), estatísticas, gráfico de 7 dias e o catálogo demo **7bios Beauty — Black Friday** na lista.
 - [ ] Clicar em **copiar link** do demo → link `/c/7bios-black-friday` copiado.
-- [ ] Estreitar a janela até largura de celular → menu continua utilizável (links rolam na horizontal), sem rolagem lateral da página.
+- [ ] Estreitar a janela até largura de celular → barra do topo continua utilizável (logo, Início e **+ Novo**), sem rolagem lateral da página.
 
 ### 2. Criar catálogo por segmento
 - [ ] **Novo catálogo** → tela dividida em **1 · Modelo**, **2 · Dados**, **3 · Tamanho e aparência**; escolher um segmento (ex.: Comida & delivery) → tema e páginas de exemplo já vêm coerentes com o segmento.
@@ -55,11 +55,11 @@ Abrir **http://localhost:3000**. Para parar: `Ctrl+C` e depois
 - [ ] Editor estilo PowerPoint/Canva: **miniaturas visuais compactas** das páginas à esquerda (várias visíveis, número + título + tipo), **canvas** com o livro no centro sobre mesa clara, **propriedades** da página selecionada à direita — nada cortado na borda do painel, também em janela de notebook (~1024px).
 - [ ] Clicar numa miniatura → responde na hora, propriedades trocam e o canvas mostra aquela página; miniatura selecionada fica destacada. Digitar título/descrição não trava.
 - [ ] **Arrastar** uma miniatura para outra posição → ordem muda; botões ↑↓, duplicar (⧉) e excluir (✕) na miniatura também funcionam no primeiro clique.
-- [ ] Menu do topo e abas (**Páginas · Catálogo · Aparência · Compartilhar**) clicáveis em toda a área; **+ Capa/+ Item/+ Texto/+ Seção** criam a página já selecionada.
+- [ ] Navegação em camadas, sem mistura: barra do app no topo; **barra do documento** (voltar, título editável, Rascunho/Publicado, salvo, desfazer/refazer, Estatísticas, Ver catálogo, Compartilhar, **Publicar**); **abas segmentadas** das seções (**Páginas · Catálogo · Aparência · Compartilhar**) com a ativa bem marcada. Tudo clicável em toda a área; **+ Capa/+ Item/+ Texto/+ Seção** criam a página já selecionada.
 - [ ] No canvas, mexer no **zoom** (− / + / Ajustar) → prévia única muda de tamanho sem quebrar o layout; estreitando a janela, o livro aberto vira página única sozinho.
 - [ ] Trocar de subtela pelas abas (**Páginas · Catálogo · Aparência · Compartilhar**) → a URL muda de verdade; **voltar/avançar do navegador** funciona; colar a URL de uma subtela direto também abre nela.
 - [ ] Editar algo e trocar de subtela na hora → edição não se perde (salvo); **Ctrl+Z** continua desfazendo mesmo depois de trocar de subtela.
-- [ ] No celular (janela estreita): miniaturas em **faixa horizontal**, canvas acima, propriedades abaixo, aba **Prévia** mostra só a prévia.
+- [ ] No celular (janela estreita): seções viram **barra inferior fixa** (Páginas · Catálogo · Aparência · Compartilhar · Prévia), miniaturas em **faixa horizontal**, canvas acima, propriedades abaixo, **Prévia** mostra só a prévia; ações da barra do documento rolam na horizontal dentro dela, sem rolagem lateral da página.
 
 ### 4. Capa (layouts e oferta)
 - [ ] Na subtela **Páginas**, selecionar a miniatura da capa → painel **Capa** nas propriedades, com 4 layouts: clássica, oferta, foto total, minimalista.
@@ -107,7 +107,7 @@ Abrir **http://localhost:3000**. Para parar: `Ctrl+C` e depois
 - [ ] Item **Como trabalhamos** (layout informativo) → foto menor ou sem foto, texto longo rolável, sem preço; preencher preço e botão de WhatsApp continua opcional.
 
 ### 9. Publicar e abrir o link público
-- [ ] Clicar **Publicar catálogo** (barra superior ou subtela Compartilhar) → botão vira "Despublicar" e o menu libera **Ver catálogo**.
+- [ ] Clicar **Publicar** (barra do documento ou subtela Compartilhar) → botão vira "Despublicar", o selo vira **Publicado** e **Ver catálogo** libera (em rascunho ele fica desabilitado, explicando que precisa publicar).
 - [ ] Abrir `/c/[slug]` do seu catálogo → livro folheável em tela cheia, com som, brilho e efeitos escolhidos.
 - [ ] Folhear com clique, botões ‹ › e setas do teclado → páginas viram; botão de som liga/desliga.
 - [ ] Botão **☰ índice** → lista de páginas; clicar num item pula direto para ele.

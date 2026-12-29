@@ -90,9 +90,7 @@ export default function Dashboard() {
 
   return (
     <>
-      <AppNav ativo="inicio">
-        <Link href="/novo" className="btn btn-small btn-primary">+ Novo catálogo</Link>
-      </AppNav>
+      <AppNav ativo="inicio" />
       <main className="shell">
       <p className="tagline">
         Catálogos digitais folheáveis para qualquer negócio — crie, personalize,

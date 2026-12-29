@@ -6,6 +6,10 @@ import Book, { PageView } from '@/components/Book';
 import ShareQr from '@/components/ShareQr';
 import AppNav from '@/components/AppNav';
 import {
+  IconBack, IconBook, IconChart, IconCheck, IconEye, IconPages,
+  IconPalette, IconPublish, IconRedo, IconShare, IconUndo,
+} from '@/components/icons';
+import {
   Catalog, COVER_LAYOUTS, CoverLayout, EXTRA_POSITIONS, EXTRA_STYLES,
   ExtraPosition, ExtraStyle, FONT_OPTIONS, FONT_STACKS, FlipSpeed, FlipStyle,
   PAGE_LAYOUTS, Page, PageLayout, SIZE_PRESETS, SOUND_STYLES, SoundStyle,
@@ -150,13 +154,16 @@ const ThumbItem = memo(function ThumbItem({
 
 export type EditorSecao = 'paginas' | 'catalogo' | 'aparencia' | 'compartilhar' | 'previa';
 
-const SECOES: { id: EditorSecao; label: string; soCelular?: boolean }[] = [
-  { id: 'paginas', label: 'Páginas' },
-  { id: 'catalogo', label: 'Catálogo' },
-  { id: 'aparencia', label: 'Aparência' },
-  { id: 'compartilhar', label: 'Compartilhar' },
+const SECOES: {
+  id: EditorSecao; label: string; soCelular?: boolean;
+  Icon: (props: { size?: number }) => React.ReactElement;
+}[] = [
+  { id: 'paginas', label: 'Páginas', Icon: IconPages },
+  { id: 'catalogo', label: 'Catálogo', Icon: IconBook },
+  { id: 'aparencia', label: 'Aparência', Icon: IconPalette },
+  { id: 'compartilhar', label: 'Compartilhar', Icon: IconShare },
   // Prévia é subtela só no celular; no desktop ela fica fixa ao lado.
-  { id: 'previa', label: 'Prévia', soCelular: true },
+  { id: 'previa', label: 'Prévia', soCelular: true, Icon: IconEye },
 ];
 
 /**
@@ -593,37 +600,86 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
 
   return (
     <>
-      <AppNav ativo="editor" wide
-        catalogo={{ id: catalog.id, slug: catalog.slug, status: catalog.status }}>
-        <span className="saved-indicator">{saved ? '✓ Salvo' : 'Salvando…'}</span>
-        <button type="button" className="btn btn-small" disabled={!canUndo} onClick={undo}
-          title="Desfazer (Ctrl+Z)">↩ Desfazer</button>
-        <button type="button" className="btn btn-small" disabled={!canRedo} onClick={redo}
-          title="Refazer (Ctrl+Shift+Z)">↪ Refazer</button>
-        <Link href={`/editar/${catalog.id}/compartilhar`} className="btn btn-small">
-          Compartilhar
-        </Link>
-        <button type="button" className="btn btn-small btn-primary"
-          onClick={() => update({ status: catalog.status === 'publicado' ? 'rascunho' : 'publicado' })}>
-          {catalog.status === 'publicado' ? 'Despublicar' : 'Publicar catálogo'}
-        </button>
-      </AppNav>
-      <main className="shell shell-wide">
-      <p className="tagline">
-        Editando <b>{catalog.title}</b> — tudo salva sozinho.
-        Link público: <code>/c/{catalog.slug}</code>
-        {catalog.status === 'rascunho' && ' (publique para o link funcionar)'}
-      </p>
-
-      <nav className="editor-tabs" aria-label="Subtelas do editor">
-        {SECOES.map((sec) => (
-          <Link key={sec.id} href={`/editar/${catalog.id}/${sec.id}`}
-            className={`editor-tab${secao === sec.id ? ' active' : ''}${sec.soCelular ? ' tab-so-celular' : ''}`}
-            aria-current={secao === sec.id ? 'page' : undefined}>
-            {sec.label}
+      <AppNav ativo="editor" wide mostrarNovo={false} fixa={false} />
+      <main className="shell shell-wide shell-editor">
+      {/* Camada 2: barra do documento — este catálogo e suas ações.
+          Camada 3: seções do editor em abas segmentadas logo abaixo
+          (no celular viram a barra inferior fixa). */}
+      <div className="editor-chrome">
+        <div className="doc-bar">
+          <Link href="/" className="icon-btn" aria-label="Voltar ao início"
+            title="Voltar ao início">
+            <IconBack />
           </Link>
-        ))}
-      </nav>
+          <div className="doc-identidade">
+            <input type="text" className="doc-titulo" value={catalog.title}
+              aria-label="Título do catálogo"
+              onChange={(e) => update({ title: e.target.value })} />
+            <span className="doc-sub">
+              <span className={`badge-status ${catalog.status === 'publicado' ? 'pub' : 'ras'}`}>
+                {catalog.status === 'publicado' ? 'Publicado' : 'Rascunho'}
+              </span>
+              <code>/c/{catalog.slug}</code>
+              {catalog.status === 'rascunho' && (
+                <span className="doc-sub-nota">publique para o link funcionar</span>
+              )}
+            </span>
+          </div>
+          <span className="saved-indicator" role="status">
+            {saved ? <><IconCheck /> Salvo</> : 'Salvando…'}
+          </span>
+          <span className="doc-sep" aria-hidden />
+          <div className="doc-grupo" role="group" aria-label="Desfazer e refazer">
+            <button type="button" className="icon-btn" disabled={!canUndo} onClick={undo}
+              aria-label="Desfazer" title="Desfazer (Ctrl+Z)">
+              <IconUndo />
+            </button>
+            <button type="button" className="icon-btn" disabled={!canRedo} onClick={redo}
+              aria-label="Refazer" title="Refazer (Ctrl+Shift+Z)">
+              <IconRedo />
+            </button>
+          </div>
+          <span className="doc-sep" aria-hidden />
+          <div className="doc-acoes">
+            <Link href={`/stats/${catalog.id}`} className="btn btn-small doc-acao"
+              title="Estatísticas deste catálogo">
+              <IconChart /><span className="doc-acao-rotulo">Estatísticas</span>
+            </Link>
+            {catalog.status === 'publicado' ? (
+              <Link href={`/c/${catalog.slug}`} className="btn btn-small doc-acao"
+                title="Abrir o link público do catálogo">
+                <IconEye /><span className="doc-acao-rotulo">Ver catálogo</span>
+              </Link>
+            ) : (
+              <span className="btn btn-small doc-acao disabled" aria-disabled="true"
+                title="Publique o catálogo para o link público funcionar">
+                <IconEye /><span className="doc-acao-rotulo">Ver catálogo</span>
+              </span>
+            )}
+            <Link href={`/editar/${catalog.id}/compartilhar`}
+              className={`btn btn-small doc-acao${secao === 'compartilhar' ? ' active' : ''}`}
+              aria-current={secao === 'compartilhar' ? 'page' : undefined}>
+              <IconShare /><span>Compartilhar</span>
+            </Link>
+            <button type="button" className="btn btn-small btn-primary doc-publicar"
+              onClick={() => update({ status: catalog.status === 'publicado' ? 'rascunho' : 'publicado' })}>
+              <IconPublish />
+              <span>{catalog.status === 'publicado' ? 'Despublicar' : 'Publicar'}</span>
+            </button>
+          </div>
+        </div>
+
+        <nav className="editor-tabs" aria-label="Seções do editor">
+          {SECOES.map((sec) => (
+            <Link key={sec.id} href={`/editar/${catalog.id}/${sec.id}`}
+              className={`editor-tab${secao === sec.id ? ' active' : ''}${sec.soCelular ? ' tab-so-celular' : ''}`}
+              aria-current={secao === sec.id ? 'page' : undefined}>
+              <sec.Icon />
+              <span>{sec.label}</span>
+            </Link>
+          ))}
+        </nav>
+      </div>
 
       <div className={`editor-layout tab-${secao}${emPaginas ? '' : ' sem-paginas'}`}>
         {/* ------- trilho de miniaturas (como slides/páginas) ------- */}

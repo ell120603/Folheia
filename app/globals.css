@@ -38,46 +38,109 @@ h1, h2, .serif { font-family: Georgia, "Times New Roman", serif; font-weight: 40
 .tagline b { color: var(--text); }
 .tagline code { background: var(--bg2); border: 1px solid var(--line); padding: 1px 7px; border-radius: 6px; font-size: 13px; color: var(--text); }
 
-/* ---------- menu de navegação ---------- */
+/* ---------- navegação em camadas ----------
+   1) barra fina do app (logo · Início · + Novo catálogo)
+   2) barra do documento (voltar · título · salvo · ações do catálogo)
+   3) seções do editor em abas segmentadas (celular: barra inferior) */
 .app-nav {
-  position: sticky; top: 0; z-index: 50;
+  position: sticky; top: 0; z-index: 80;
   background: rgba(255, 255, 255, .94); backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--line);
 }
 .app-nav-inner {
-  max-width: 1180px; margin: 0 auto; padding: 8px 20px;
-  display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+  max-width: 1180px; margin: 0 auto; padding: 7px 20px; min-height: 55px;
+  display: flex; align-items: center; gap: 14px;
 }
-.app-nav-inner.wide { max-width: 1400px; }
-.app-nav-links {
-  display: flex; gap: 4px; align-items: center; flex: 1; min-width: 0;
-  overflow-x: auto; scrollbar-width: none; padding: 2px 0;
-}
-.app-nav-links::-webkit-scrollbar { display: none; }
+.app-nav-inner.wide { max-width: 1440px; padding-left: 16px; padding-right: 16px; }
+.app-nav-sep { width: 1px; height: 26px; background: var(--line); flex: none; }
+.app-nav-links { display: flex; gap: 4px; align-items: center; flex: 1; min-width: 0; }
 .app-nav-link {
-  display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px;
-  border-radius: 999px; color: #3f4756; text-decoration: none; font-size: 14.5px;
-  white-space: nowrap; border: 1px solid transparent;
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 40px; padding: 8px 14px; border-radius: 999px;
+  color: #3f4756; text-decoration: none; font-size: 14.5px; white-space: nowrap;
 }
+.app-nav-link svg { flex: none; color: var(--muted); }
 .app-nav-link:hover { background: var(--bg2); color: var(--text); }
-.app-nav-link.active { background: var(--text); color: #fff; font-weight: 600; }
-.app-nav-link.disabled { color: #9aa2af; cursor: not-allowed; }
-.app-nav-link.disabled:hover { background: none; color: #9aa2af; }
-.app-nav-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-left: auto; }
+.app-nav-link.active { background: var(--gold-tint); color: var(--text); font-weight: 650; box-shadow: inset 0 0 0 1px #e7d9ae; }
+.app-nav-link.active svg { color: var(--gold); }
+.app-nav-novo { min-height: 40px; padding: 8px 16px; flex: none; }
+.app-nav-novo.active { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--gold); }
 
-/* subtelas do editor (rotas reais) */
+/* barra do documento (editor e estatísticas) */
+.editor-chrome {
+  position: sticky; top: 55px; z-index: 40;
+  background: var(--bg); padding: 12px 0 10px; margin: -8px 0 14px;
+}
+.doc-bar {
+  display: flex; align-items: center; gap: 10px;
+  background: #fff; border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: var(--shadow); padding: 8px 12px; min-height: 58px;
+}
+.doc-bar-solta { margin-bottom: 18px; }
+.doc-identidade { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.doc-titulo {
+  font: inherit; font-size: 17px; font-weight: 650; color: var(--text);
+  background: transparent; border: 1px solid transparent; border-radius: 8px;
+  padding: 3px 9px; margin-left: -9px; width: calc(100% + 9px); min-width: 0;
+  text-overflow: ellipsis;
+}
+.doc-titulo:hover { border-color: var(--line); background: #fff; }
+.doc-titulo:focus { border-color: var(--gold); background: #fff; outline: 2px solid rgba(138, 109, 26, .45); outline-offset: 0; }
+.doc-titulo-texto {
+  font-size: 17px; font-weight: 650; color: var(--text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.doc-sub {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+  font-size: 12.5px; color: var(--muted); white-space: nowrap;
+}
+.doc-sub code {
+  background: var(--bg2); border: 1px solid var(--line);
+  padding: 1px 7px; border-radius: 6px; font-size: 12px; color: var(--text);
+  overflow: hidden; text-overflow: ellipsis;
+}
+.doc-sub-nota { overflow: hidden; text-overflow: ellipsis; }
+.doc-sep { width: 1px; height: 28px; background: var(--line); flex: none; }
+.doc-grupo { display: flex; gap: 4px; flex: none; }
+.doc-acoes { display: flex; gap: 8px; align-items: center; flex: none; margin-left: auto; }
+.doc-acao, .doc-publicar { min-height: 40px; }
+.doc-acao.active { background: var(--gold-tint); border-color: var(--gold); font-weight: 650; }
+.doc-acao.disabled {
+  color: #6b7280; background: #f7f7f8; border-style: dashed; cursor: not-allowed;
+}
+.icon-btn {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 40px; height: 40px; border-radius: 10px;
+  border: 1px solid transparent; background: transparent; color: #3f4756;
+  text-decoration: none; cursor: pointer;
+}
+.icon-btn:hover { background: var(--bg2); color: var(--text); }
+.icon-btn:disabled { opacity: .38; cursor: not-allowed; }
+.icon-btn:disabled:hover { background: transparent; color: #3f4756; }
+.saved-indicator {
+  display: inline-flex; align-items: center; gap: 5px; flex: none;
+  color: var(--ok); font-size: 13px; font-weight: 600; white-space: nowrap;
+}
+
+/* seções do editor: abas segmentadas sob a barra do documento */
 .editor-tabs {
-  display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
-  padding: 2px 0 14px; margin-bottom: 4px;
+  display: flex; gap: 4px; width: fit-content; max-width: 100%;
+  background: var(--bg2); border: 1px solid var(--line); border-radius: 13px;
+  padding: 4px; margin-top: 10px; overflow-x: auto; scrollbar-width: none;
 }
 .editor-tabs::-webkit-scrollbar { display: none; }
 .editor-tab {
-  display: inline-flex; align-items: center; min-height: 44px; padding: 9px 18px;
-  border-radius: 999px; border: 1px solid var(--line-strong); background: #fff;
+  display: inline-flex; align-items: center; gap: 8px; flex: none;
+  min-height: 40px; padding: 8px 16px; border-radius: 9px;
   color: #3f4756; text-decoration: none; font-size: 14.5px; white-space: nowrap;
 }
-.editor-tab:hover { border-color: var(--gold); color: var(--text); }
-.editor-tab.active { background: var(--text); border-color: var(--text); color: #fff; font-weight: 600; }
+.editor-tab svg { flex: none; color: var(--muted); }
+.editor-tab:hover { background: rgba(255, 255, 255, .7); color: var(--text); }
+.editor-tab.active {
+  background: #fff; color: var(--text); font-weight: 650;
+  box-shadow: var(--shadow), inset 0 0 0 1px var(--line);
+}
+.editor-tab.active svg { color: var(--gold); }
 .tab-so-celular { display: none; }
 
 .btn {
@@ -94,6 +157,7 @@ h1, h2, .serif { font-family: Georgia, "Times New Roman", serif; font-weight: 40
 .btn-small { padding: 6px 12px; min-height: 36px; font-size: 13px; border-radius: 8px; }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 .btn:focus-visible, .app-nav-link:focus-visible, .editor-tab:focus-visible,
+.icon-btn:focus-visible, .app-nav-novo:focus-visible,
 .choice:focus-visible, .thumb-item:focus-visible {
   outline: 2px solid rgba(138, 109, 26, .65); outline-offset: 2px;
 }
@@ -173,7 +237,7 @@ h1, h2, .serif { font-family: Georgia, "Times New Roman", serif; font-weight: 40
 .editor-layout { display: grid; grid-template-columns: 196px minmax(0, 1fr) 384px; gap: 18px; align-items: start; }
 .editor-layout.sem-paginas { grid-template-columns: minmax(0, 1fr) 384px; }
 .pages-col, .edit-col, .preview-col { min-width: 0; }
-.preview-col { position: sticky; top: 76px; min-width: 0; }
+.preview-col { position: sticky; top: 140px; min-width: 0; }
 .canvas-toolbar {
   display: flex; align-items: center; justify-content: space-between;
   gap: 10px; flex-wrap: wrap; margin-bottom: 10px;
@@ -194,7 +258,7 @@ h1, h2, .serif { font-family: Georgia, "Times New Roman", serif; font-weight: 40
   filter: drop-shadow(0 18px 24px rgba(31, 36, 48, .20));
 }
 .canvas-hint { margin-top: 10px; text-align: center; }
-.pages-col { position: sticky; top: 76px; min-width: 0; }
+.pages-col { position: sticky; top: 140px; min-width: 0; }
 .rail-title { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 10px; }
 .thumb-rail {
   display: grid; gap: 12px; max-height: calc(100vh - 250px);
@@ -240,7 +304,6 @@ h1, h2, .serif { font-family: Georgia, "Times New Roman", serif; font-weight: 40
 .switch-row input[type="checkbox"]:disabled { opacity: .4; }
 .color-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .color-row input[type="color"] { width: 46px; height: 36px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; padding: 2px; }
-.saved-indicator { color: var(--ok); font-size: 13px; font-weight: 600; white-space: nowrap; }
 
 /* ---------- livro folheável ---------- */
 .book-stage { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; }
@@ -404,7 +467,6 @@ h1, h2, .serif { font-family: Georgia, "Times New Roman", serif; font-weight: 40
   .catalog-row { align-items: flex-start; }
   .logo { font-size: 24px; }
   .app-nav-inner { padding: 6px 14px; gap: 10px; }
-  .app-nav-actions { margin-left: 0; }
   .tab-so-celular { display: inline-flex; }
   /* No celular a prévia é a subtela Prévia; nas outras ela sai da frente. */
   .editor-layout .preview-col { display: none; }
@@ -905,7 +967,7 @@ a.popup-cta:hover { filter: brightness(1.1); }
 .editor-layout { grid-template-columns: 164px minmax(0, 1fr) 340px; gap: 14px; }
 .editor-layout.sem-paginas { grid-template-columns: minmax(0, 1fr) 340px; }
 .shell-wide { max-width: 1440px; padding-left: 16px; padding-right: 16px; }
-.thumb-rail { gap: 8px; max-height: calc(100vh - 235px); }
+.thumb-rail { gap: 8px; max-height: calc(100vh - 345px); }
 .thumb-item { padding: 4px; gap: 4px; content-visibility: auto; contain-intrinsic-size: auto 245px; }
 .thumb-pagina { cursor: grab; }
 .thumb-pagina:active { cursor: grabbing; }
@@ -991,4 +1053,53 @@ details.outros-textos[open] > summary { margin-bottom: 12px; }
   .add-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .row-2 { grid-template-columns: minmax(0, 1fr); }
   .panel { padding: 13px; }
+}
+
+/* ---------- navegação: ajustes finos e celular ---------- */
+.btn svg, .icon-btn svg { flex: none; }
+/* No editor a barra do app rola junto com a página: quem fica fixa é a
+   barra do documento + seções (como no Canva), sem empilhar três barras. */
+.app-nav-solto { position: static; }
+.shell-editor { padding-top: 12px; }
+.editor-chrome { top: 0; padding: 8px 0; margin: 0 0 14px; }
+
+@media (max-width: 1100px) {
+  /* Notebook: Estatísticas/Ver viram só ícone (rótulo no title). */
+  .doc-acao-rotulo, .doc-sub-nota { display: none; }
+  .doc-acao { padding-left: 10px; padding-right: 10px; }
+}
+@media (max-width: 760px) {
+  .saved-indicator { display: none; }
+}
+@media (max-width: 700px) {
+  .app-nav-inner, .app-nav-inner.wide { padding: 6px 12px; gap: 8px; }
+  .app-nav-sep { display: none; }
+  .app-nav-link { padding: 8px 10px; }
+  .app-nav-novo { padding: 8px 12px; }
+  .app-nav-novo-resto { display: none; }
+  .shell-editor { padding-bottom: 112px; }
+  .doc-bar { flex-wrap: wrap; padding: 8px 10px; row-gap: 6px; }
+  .doc-identidade { flex: 1 1 150px; }
+  .doc-sep { display: none; }
+  .doc-acoes {
+    order: 3; flex: 1 1 100%; margin-left: 0;
+    overflow-x: auto; scrollbar-width: none; padding-bottom: 2px;
+  }
+  .doc-acoes::-webkit-scrollbar { display: none; }
+  .doc-acao-rotulo { display: inline; }
+  .doc-acao, .doc-publicar { flex: none; }
+  /* Seções do editor: barra inferior fixa, ícone + rótulo, 5 itens. */
+  .editor-tabs {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 70;
+    width: auto; max-width: none; margin: 0; overflow: visible;
+    background: rgba(255, 255, 255, .97); backdrop-filter: blur(8px);
+    border: none; border-top: 1px solid var(--line); border-radius: 0;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+  }
+  .editor-tab {
+    flex: 1; flex-direction: column; gap: 3px;
+    min-height: 52px; padding: 6px 2px; font-size: 11px; border-radius: 10px;
+  }
+  .editor-tab.active { background: var(--gold-tint); box-shadow: inset 0 0 0 1px #e7d9ae; }
+  .tab-so-celular { display: flex; }
 }

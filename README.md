@@ -49,9 +49,10 @@ Next.js; rodar sem Docker continua igual.
 ## O que tem em cada tela
 
 A **interface do site é clara e clean** (branco/off-white, texto grafite,
-acento dourado escurecido só em destaques) com **menu de navegação** no topo
-(Início, Novo catálogo e, dentro de um catálogo, Editor, Estatísticas e
-Ver catálogo). Os **temas dos catálogos** e o palco do link público não
+acento dourado escurecido só em destaques) com **navegação em camadas**:
+barra fina do app no topo (logo, Início e **+ Novo catálogo** à direita) e,
+dentro de um catálogo, uma **barra do documento** própria (voltar, título
+editável, estado/salvo e as ações daquele catálogo). Os **temas dos catálogos** e o palco do link público não
 mudam — Preto & Ouro continua preto e ouro para o cliente.
 
 Mapa de rotas:
@@ -111,9 +112,12 @@ Mapa de rotas:
   slug, **toggle de WhatsApp** — desligado some com todos os botões de
   WhatsApp do catálogo sem apagar o número salvo —, tamanho, importar e
   preço em massa), **Aparência** (tema, fundo, sons e efeitos, com a prévia
-  no centro) e **Compartilhar** (link, QR Code, publicar). A barra superior
-  traz menu de rotas, título, salvo, desfazer/refazer, compartilhar e
-  publicar. Nas propriedades da página: formulário (título, descrição,
+  no centro) e **Compartilhar** (link, QR Code, publicar). Acima do editor,
+  a **barra do documento** (fixa ao rolar) traz voltar, título editável,
+  selo Rascunho/Publicado + link, salvo, desfazer/refazer, Estatísticas,
+  Ver catálogo, Compartilhar e **Publicar** como ação primária; logo abaixo,
+  as seções em **abas segmentadas** com ícone + rótulo (no celular viram a
+  barra inferior fixa, incluindo Prévia). Nas propriedades da página: formulário (título, descrição,
   foto, preço de/por **opcional**, etiqueta/badge, botão de WhatsApp);
   **foto encaixada** sobre o fundo do tema ou **foto na página toda**
   (quando a foto já vem com o fundo dela); **capa editável** com 4 layouts
@@ -276,7 +280,8 @@ app/
   c/[slug]/           catálogo público
   globals.css         todo o visual (interface clara + livro)
 components/
-  AppNav.tsx          menu de navegação do site
+  AppNav.tsx          barra fina do app (camada 1 da navegação)
+  icons.tsx           ícones SVG da navegação
   Editor.tsx          editor compartilhado pelas subtelas
   Book.tsx            livro folheável (canvas do editor + público)
   ShareQr.tsx         QR Code / compartilhar

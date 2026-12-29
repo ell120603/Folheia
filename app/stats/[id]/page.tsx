@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation';
 import { Catalog, ViewEvent } from '@/lib/types';
 import { loadCatalogs, loadEvents } from '@/lib/store';
 import AppNav from '@/components/AppNav';
+import { IconBack, IconEye, IconPencil } from '@/components/icons';
 
 export default function Estatisticas() {
   const params = useParams<{ id: string }>();
@@ -83,13 +84,40 @@ export default function Estatisticas() {
 
   return (
     <>
-      <AppNav ativo="stats"
-        catalogo={{ id: catalog.id, slug: catalog.slug, status: catalog.status }} />
+      <AppNav ativo="stats" />
       <main className="shell">
-      <p className="tagline">
-        Estatísticas de <b>{catalog.title}</b>
-        {' '}· <code>/c/{catalog.slug}</code>
-      </p>
+      {/* Barra do documento: contexto deste catálogo, fora da barra do app. */}
+      <div className="doc-bar doc-bar-solta">
+        <Link href="/" className="icon-btn" aria-label="Voltar ao início"
+          title="Voltar ao início">
+          <IconBack />
+        </Link>
+        <div className="doc-identidade">
+          <span className="doc-titulo-texto">Estatísticas de {catalog.title}</span>
+          <span className="doc-sub">
+            <span className={`badge-status ${catalog.status === 'publicado' ? 'pub' : 'ras'}`}>
+              {catalog.status === 'publicado' ? 'Publicado' : 'Rascunho'}
+            </span>
+            <code>/c/{catalog.slug}</code>
+          </span>
+        </div>
+        <div className="doc-acoes">
+          {catalog.status === 'publicado' ? (
+            <Link href={`/c/${catalog.slug}`} className="btn btn-small doc-acao"
+              title="Abrir o link público do catálogo">
+              <IconEye /><span className="doc-acao-rotulo">Ver catálogo</span>
+            </Link>
+          ) : (
+            <span className="btn btn-small doc-acao disabled" aria-disabled="true"
+              title="Publique o catálogo para o link público funcionar">
+              <IconEye /><span className="doc-acao-rotulo">Ver catálogo</span>
+            </span>
+          )}
+          <Link href={`/editar/${catalog.id}/paginas`} className="btn btn-small btn-primary">
+            <IconPencil /><span>Editar catálogo</span>
+          </Link>
+        </div>
+      </div>
 
       <section className="stats-grid" aria-label="Resumo do catálogo">
         <div className="stat-card"><div className="num">{views.length}</div><div className="rotulo">Visualizações</div></div>
