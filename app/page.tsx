@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Catalog, ViewEvent } from '@/lib/types';
 import { deleteCatalog, loadCatalogs, loadEvents, saveCatalogs, uid, uniqueSlug } from '@/lib/store';
 import ShareQr from '@/components/ShareQr';
+import AppNav from '@/components/AppNav';
 
 export default function Dashboard() {
   const [catalogs, setCatalogs] = useState<Catalog[] | null>(null);
@@ -88,11 +89,11 @@ export default function Dashboard() {
   }
 
   return (
-    <main className="shell">
-      <header className="topbar">
-        <Link href="/" className="logo">Folhe<b>ia</b></Link>
-        <Link href="/novo" className="btn btn-primary">+ Novo catálogo</Link>
-      </header>
+    <>
+      <AppNav ativo="inicio">
+        <Link href="/novo" className="btn btn-small btn-primary">+ Novo catálogo</Link>
+      </AppNav>
+      <main className="shell">
       <p className="tagline">
         Catálogos digitais folheáveis para qualquer negócio — crie, personalize,
         compartilhe o link e acompanhe as visualizações.
@@ -106,7 +107,7 @@ export default function Dashboard() {
       </section>
 
       <section className="panel" aria-label="Visualizações dos últimos 7 dias">
-        <h3 className="serif" style={{ color: 'var(--gold2)' }}>Visualizações — últimos 7 dias</h3>
+        <h3>Visualizações — últimos 7 dias</h3>
         <div className="chart">
           {last7.map((d, i) => (
             <div className="chart-col" key={i}>
@@ -161,7 +162,7 @@ export default function Dashboard() {
                   </div>
                 </div>
                 <div className="catalog-actions">
-                  <Link className="btn btn-small btn-primary" href={`/editar/${c.id}`}>Editar</Link>
+                  <Link className="btn btn-small btn-primary" href={`/editar/${c.id}/paginas`}>Editar</Link>
                   <Link className="btn btn-small" href={`/stats/${c.id}`}>Estatísticas</Link>
                   <button type="button" className="btn btn-small" onClick={() => toggleStatus(c)}>
                     {c.status === 'publicado' ? 'Despublicar' : 'Publicar'}
@@ -174,6 +175,7 @@ export default function Dashboard() {
           })}
         </div>
       )}
-    </main>
+      </main>
+    </>
   );
 }

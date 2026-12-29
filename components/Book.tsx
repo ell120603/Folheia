@@ -1,13 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Catalog, FONT_STACKS, Page, resolveEffects } from '@/lib/types';
+import { Catalog, FONT_STACKS, Page, resolveEffects, whatsappNumero } from '@/lib/types';
 import { playPageSound } from '@/lib/sound';
 
 interface BookProps {
   catalog: Catalog;
   compact?: boolean;
   forceSingle?: boolean; // prévia celular no editor
+  focusPageId?: string; // editor: canvas acompanha a página selecionada
   onWhatsapp?: (page?: Page) => void;
   onPopup?: (page: Page) => void;
 }
@@ -132,7 +133,7 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp, onOpenPopup }:
 
   if (!page) return <div className="pg pg-blank" style={style} />;
 
-  const wa = catalog.whatsapp.replace(/\D/g, '');
+  const wa = whatsappNumero(catalog);
   const makeCta = (label?: string, message?: string) => (label ? (
     wa ? (
       <a className="pg-cta"
@@ -141,7 +142,7 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp, onOpenPopup }:
         onClick={(e) => { e.stopPropagation(); onWhatsapp?.(page); }}>
         {label}
       </a>
-    ) : <span className="pg-cta">{label}</span>
+    ) : null
   ) : null);
   const cta = makeCta(page.ctaLabel);
 
@@ -406,7 +407,7 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp, onOpenPopup }:
   );
 }
 
-export default function Book({ catalog, compact = false, forceSingle = false, onWhatsapp, onPopup }: BookProps) {
+export default function Book({ catalog, compact = false, forceSingle = false, focusPageId, onWhatsapp, onPopup }: BookProps) {
   const pages = catalog.pages;
   const fx = resolveEffects(catalog.effects);
   const flipMs = FLIP_MS[fx.flipSpeed];
@@ -424,6 +425,8 @@ export default function Book({ catalog, compact = false, forceSingle = false, on
   const [muted, setMuted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const [stageW, setStageW] = useState(0); // largura do canvas (editor)
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const [indexOpen, setIndexOpen] = useState(false);
   const [confetti, setConfetti] = useState(false);
   const [popupPage, setPopupPage] = useState<Page | null>(null);
@@ -441,7 +444,19 @@ export default function Book({ catalog, compact = false, forceSingle = false, on
 
   // Deslizar/fade mostram uma página por vez (também no desktop):
   // no livro aberto de duas páginas esses estilos não têm folha para animar.
-  const singleMode = forceSingle || isMobile || fx.flipStyle !== '3d';
+  // Prévia única do editor: livro aberto quando cabe no canvas,
+  // página única em largura menor — sem botão de trocar modo.
+  const singleMode = forceSingle || isMobile || fx.flipStyle !== '3d'
+    || (compact && stageW > 0 && stageW < 560);
+
+  useEffect(() => {
+    if (!compact || !stageRef.current) return;
+    const ro = new ResizeObserver((entries) => {
+      setStageW(entries[0]?.contentRect.width ?? 0);
+    });
+    ro.observe(stageRef.current);
+    return () => ro.disconnect();
+  }, [compact]);
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 700px)');
@@ -452,6 +467,16 @@ export default function Book({ catalog, compact = false, forceSingle = false, on
   }, []);
 
   useEffect(() => { setFlipped(0); setSingle(0); }, [catalog.id]);
+
+  // Editor: ao selecionar uma miniatura, o canvas mostra aquela página.
+  useEffect(() => {
+    if (!focusPageId) return;
+    const idx = pages.findIndex((x) => x.id === focusPageId);
+    if (idx < 0) return;
+    setSingle(idx);
+    setFlipped(Math.ceil(idx / 2));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusPageId]);
 
   // Confete discreto só na primeira abertura da sessão (público).
   useEffect(() => {
@@ -521,14 +546,14 @@ export default function Book({ catalog, compact = false, forceSingle = false, on
     ? pages.map((p, i) => ({ p, i })).filter(({ p }) =>
         norm(`${p.title} ${p.description} ${p.category ?? ''}`).includes(norm(searchText.trim())))
     : [];
-  const wa = catalog.whatsapp.replace(/\D/g, '');
+  const wa = whatsappNumero(catalog);
   const showIndex = !compact && (catalog.theme.showIndex ?? true) && pages.length > 2;
   const glowColor = fx.ambientGlow === 'dourado'
     ? 'rgba(212,175,55,.35)'
     : fx.ambientGlow === 'tema' ? catalog.theme.accent : null;
 
   return (
-    <div className={`book-stage${compact ? ' compact' : ''}`}
+    <div ref={stageRef} className={`book-stage${compact ? ' compact' : ''}`}
       style={{
         ['--ar' as string]: ar,
         ['--flip-ms' as string]: `${flipMs}ms`,
@@ -708,10 +733,6 @@ export default function Book({ catalog, compact = false, forceSingle = false, on
                   onClick={() => { if (ctaKind === 'whatsapp') onWhatsapp?.(popupPage); }}>
                   {ctaText}
                 </a>
-              ) : ctaKind === 'whatsapp' ? (
-                // Sem número da loja: mostra o botão como no CTA da página,
-                // sem link (o editor avisa para preencher o WhatsApp).
-                <span className="popup-cta" style={ctaStyle}>{ctaText}</span>
               ) : null)}
             </div>
           </div>

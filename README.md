@@ -48,7 +48,28 @@ Next.js; rodar sem Docker continua igual.
 
 ## O que tem em cada tela
 
-- **`/` — Painel (dashboard):** resumo com total de catálogos, visualizações,
+A **interface do site é clara e clean** (branco/off-white, texto grafite,
+acento dourado escurecido só em destaques) com **menu de navegação** no topo
+(Início, Novo catálogo e, dentro de um catálogo, Editor, Estatísticas e
+Ver catálogo). Os **temas dos catálogos** e o palco do link público não
+mudam — Preto & Ouro continua preto e ouro para o cliente.
+
+Mapa de rotas:
+
+| Rota | Tela |
+| --- | --- |
+| `/` | Início (dashboard) |
+| `/novo` | Criar catálogo |
+| `/editar/[id]` | Entrada do editor (cai em Páginas) |
+| `/editar/[id]/paginas` | Editor: miniaturas, canvas e propriedades da página |
+| `/editar/[id]/catalogo` | Editor: dados, WhatsApp, tamanho, importar, preço em massa |
+| `/editar/[id]/aparencia` | Editor: tema, fundo, sons e efeitos |
+| `/editar/[id]/compartilhar` | Editor: link, QR Code e publicação |
+| `/editar/[id]/previa` | Prévia em tela cheia (subtela no celular) |
+| `/stats/[id]` | Estatísticas do catálogo |
+| `/c/[slug]` | Catálogo público |
+
+- **`/` — Início (dashboard):** resumo com total de catálogos, visualizações,
   cliques no WhatsApp e páginas; gráfico das visualizações dos últimos 7 dias;
   lista dos seus catálogos com copiar link, **QR Code/compartilhar** (baixar
   PNG do QR, compartilhar no WhatsApp com texto pronto), **estatísticas**,
@@ -59,13 +80,35 @@ Next.js; rodar sem Docker continua igual.
   história, serviços e condições — ou Genérico) e receba tema e páginas de exemplo coerentes —
   é só ponto de partida, tudo muda depois. Na seção **Personalizar** já dá
   para escolher som (com botão Ouvir), efeitos, velocidade/estilo de virada e
-  layout padrão das páginas de item. Também escolhe título, subtítulo,
-  **WhatsApp da loja** (opcional, 55 + DDD + número — é para onde os
-  botões de pedido abrem),
+  layout padrão das páginas de item. A tela é dividida em três seções —
+  **1 · Modelo**, **2 · Dados**, **3 · Tamanho e aparência**. Nos Dados, o
+  **WhatsApp é ligável/desligável** (desligado por padrão): ligado, pede o
+  número da loja (55 + DDD + número, para onde os botões de pedido abrem);
+  desligado, o catálogo nasce só informativo, sem botões — e número nunca
+  é obrigatório para criar ou publicar. Também escolhe título, subtítulo,
   **tamanho da página** (800×1000 4:5, 1080×1350, 1080×1080, 1080×1920,
   A4, horizontal ou personalizado) e tema de cores inicial.
-- **`/editar/[id]` — Editor:** lista de páginas (capa, item, texto/contracapa)
-  com adicionar, remover e reordenar; formulário da página (título, descrição,
+- **`/editar/[id]/…` — Editor em subtelas (rotas de verdade):** cada subtela
+  é uma URL própria — link direto e voltar/avançar do navegador funcionam, e
+  trocar de subtela não perde edição (salvamento automático + salvar ao sair)
+  nem o desfazer/refazer da sessão. O layout segue os grandes editores
+  (PowerPoint/Canva): **trilho de miniaturas** das páginas à esquerda
+  (miniatura visual de capa/item/texto/seção com número e título; clicar
+  troca a página e o canvas acompanha, arrastar reordena, ↑↓/duplicar/
+  excluir ali mesmo, botões + Capa/+ Item/+ Texto/+ Seção embaixo),
+  **canvas central** com **prévia única** do livro sobre mesa neutra clara
+  (livro aberto quando cabe, página única em largura menor, zoom com
+  Ajustar) e **painel de
+  propriedades à direita**, contextual à página selecionada. No celular as
+  miniaturas viram faixa horizontal rolável, o canvas fica acima, as
+  propriedades abaixo e a prévia ganha a subtela **Prévia**. Subtelas:
+  **Páginas** (miniaturas + propriedades da página), **Catálogo** (dados,
+  slug, **toggle de WhatsApp** — desligado some com todos os botões de
+  WhatsApp do catálogo sem apagar o número salvo —, tamanho, importar e
+  preço em massa), **Aparência** (tema, fundo, sons e efeitos, com a prévia
+  no centro) e **Compartilhar** (link, QR Code, publicar). A barra superior
+  traz menu de rotas, título, salvo, desfazer/refazer, compartilhar e
+  publicar. Nas propriedades da página: formulário (título, descrição,
   foto, preço de/por **opcional**, etiqueta/badge, botão de WhatsApp);
   **foto encaixada** sobre o fundo do tema ou **foto na página toda**
   (quando a foto já vem com o fundo dela); **capa editável** com 4 layouts
@@ -75,12 +118,9 @@ Next.js; rodar sem Docker continua igual.
   cor), com zoom e posição que **reenquadram a foto já enviada ao vivo**, sem
   reenviar, e dimensões da foto × página sempre visíveis; painel de
   tema (fundo em cor sólida, gradiente ou imagem própria, cores, fonte);
-  painéis de **sons** e **efeitos** (abaixo); tamanho, slug do link,
-  WhatsApp e validade da promoção; **prévia ao vivo** do livro ao lado;
-  salvamento automático. Páginas podem ser **duplicadas**, **arrastadas**
-  para reordenar (botões ↑↓ seguem no celular) e toda edição tem
-  **desfazer/refazer** (botões ou Ctrl+Z / Ctrl+Shift+Z). A prévia alterna
-  **desktop/celular**. Também no editor: **importar itens em massa**
+  painéis de **sons** e **efeitos** (abaixo); validade da promoção;
+  salvamento automático e **desfazer/refazer** (botões ou
+  Ctrl+Z / Ctrl+Shift+Z). Também no editor: **importar itens em massa**
   (colar lista ou subir .csv: nome; preço de; preço por; descrição),
   **preço em massa** (desconto Black Friday movendo o preço atual para o
   “de”, percentual nos dois ou remover preços, com confirmação e desfazer),
@@ -92,7 +132,8 @@ Next.js; rodar sem Docker continua igual.
   Vira clicando, com botões, setas do teclado ou deslizando o dedo no celular
   (no celular vira página única). Tem **índice clicável**, **busca dentro do
   catálogo** (produto, descrição ou categoria, pula direto para a página) e
-  botão flutuante de WhatsApp opcional. Registra 1 visualização por sessão e
+  botão flutuante de WhatsApp opcional (só aparece com o WhatsApp do
+  catálogo ligado e com número). Registra 1 visualização por sessão e
   conta cliques de WhatsApp e aberturas de “Saiba mais”, com a página de origem.
 - **`/stats/[id]` — Estatísticas do catálogo:** visualizações dos últimos
   14 dias, total de visualizações, cliques no WhatsApp, aberturas de
@@ -210,13 +251,18 @@ e as opções de deploy (free/quase free) em [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ```
 app/
-  page.tsx            painel / dashboard
-  novo/page.tsx       criar catálogo (segmentos, tamanhos, temas)
-  editar/[id]/        editor com prévia ao vivo
+  page.tsx            início / dashboard
+  novo/page.tsx       criar catálogo (modelo, dados, tamanho e aparência)
+  editar/[id]/        subtelas do editor (paginas, catalogo, aparencia,
+                      compartilhar, previa) — rotas reais
   stats/[id]/         estatísticas por catálogo
   c/[slug]/           catálogo público
-  globals.css         todo o visual
-components/Book.tsx   livro folheável (prévia + público)
+  globals.css         todo o visual (interface clara + livro)
+components/
+  AppNav.tsx          menu de navegação do site
+  Editor.tsx          editor compartilhado pelas subtelas
+  Book.tsx            livro folheável (canvas do editor + público)
+  ShareQr.tsx         QR Code / compartilhar
 lib/
   types.ts            modelo de dados, tamanhos e temas preset
   templates.ts        modelos iniciais por segmento

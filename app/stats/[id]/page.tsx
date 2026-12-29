@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Catalog, ViewEvent } from '@/lib/types';
 import { loadCatalogs, loadEvents } from '@/lib/store';
+import AppNav from '@/components/AppNav';
 
 export default function Estatisticas() {
   const params = useParams<{ id: string }>();
@@ -60,27 +61,33 @@ export default function Estatisticas() {
 
   if (missing) {
     return (
-      <main className="shell">
-        <div className="empty">
-          <h2>Catálogo não encontrado</h2>
-          <Link href="/" className="btn btn-primary">Voltar ao painel</Link>
-        </div>
-      </main>
+      <>
+        <AppNav ativo="stats" />
+        <main className="shell">
+          <div className="empty">
+            <h2>Catálogo não encontrado</h2>
+            <Link href="/" className="btn btn-primary">Voltar ao início</Link>
+          </div>
+        </main>
+      </>
     );
   }
-  if (!catalog) return <main className="shell"><p className="hint">Carregando estatísticas…</p></main>;
+  if (!catalog) {
+    return (
+      <>
+        <AppNav ativo="stats" />
+        <main className="shell"><p className="hint">Carregando estatísticas…</p></main>
+      </>
+    );
+  }
 
   return (
-    <main className="shell">
-      <header className="topbar">
-        <Link href="/" className="logo">Folhe<b>ia</b></Link>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <Link href={`/editar/${catalog.id}`} className="btn">Editar catálogo</Link>
-          <Link href="/" className="btn">← Painel</Link>
-        </div>
-      </header>
+    <>
+      <AppNav ativo="stats"
+        catalogo={{ id: catalog.id, slug: catalog.slug, status: catalog.status }} />
+      <main className="shell">
       <p className="tagline">
-        Estatísticas de <b style={{ color: 'var(--gold2)' }}>{catalog.title}</b>
+        Estatísticas de <b>{catalog.title}</b>
         {' '}· <code>/c/{catalog.slug}</code>
       </p>
 
@@ -92,7 +99,7 @@ export default function Estatisticas() {
       </section>
 
       <section className="panel" aria-label="Visualizações dos últimos 14 dias">
-        <h3 className="serif" style={{ color: 'var(--gold2)' }}>Visualizações — últimos 14 dias</h3>
+        <h3>Visualizações — últimos 14 dias</h3>
         <div className="chart chart-14">
           {last14.map((d, i) => (
             <div className="chart-col" key={i}>
@@ -105,7 +112,7 @@ export default function Estatisticas() {
       </section>
 
       <section className="panel" aria-label="Páginas mais clicadas" style={{ marginTop: 14 }}>
-        <h3 className="serif" style={{ color: 'var(--gold2)' }}>Páginas/itens mais clicados</h3>
+        <h3>Páginas/itens mais clicados</h3>
         {byPage.length ? (
           <div className="stats-table">
             {byPage.map((row) => (
@@ -127,6 +134,7 @@ export default function Estatisticas() {
         Estatísticas locais desta versão: contam aberturas e cliques feitos neste
         navegador. Na fase da nuvem passam a valer para qualquer visitante.
       </p>
-    </main>
+      </main>
+    </>
   );
 }

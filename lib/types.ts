@@ -198,10 +198,21 @@ export interface Catalog {
   theme: Theme;
   effects: Effects;
   whatsapp: string;
+  whatsappEnabled?: boolean; // ausente: ligado só se já houver número salvo
   promoNote?: string; // ex.: "Promoção válida até 30/11" — rodapé das páginas de item
   pages: Page[];
   createdAt: string;
   updatedAt: string;
+}
+
+/** Toggle do WhatsApp: catálogo antigo sem o campo fica ligado se tem número. */
+export function whatsappLigado(c: Catalog): boolean {
+  return c.whatsappEnabled ?? c.whatsapp.replace(/\D/g, '').length > 0;
+}
+
+/** Número utilizável (só dígitos) ou '' se desligado/sem número: sem botões. */
+export function whatsappNumero(c: Catalog): string {
+  return whatsappLigado(c) ? c.whatsapp.replace(/\D/g, '') : '';
 }
 
 export interface ViewEvent {

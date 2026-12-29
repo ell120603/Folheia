@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Catalog, COVER_LAYOUTS, CoverLayout, Effects, FlipSpeed, FlipStyle,
@@ -10,6 +9,7 @@ import {
 import { playPageSound } from '@/lib/sound';
 import { loadCatalogs, uid, uniqueSlug, upsertCatalog } from '@/lib/store';
 import { SEGMENTS, templateTheme } from '@/lib/templates';
+import AppNav from '@/components/AppNav';
 
 export default function NovoCatalogo() {
   const router = useRouter();
@@ -18,6 +18,7 @@ export default function NovoCatalogo() {
   const [title, setTitle] = useState('');
   const [subtitle, setSubtitle] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
+  const [whatsappEnabled, setWhatsappEnabled] = useState(false);
   const [sizeIdx, setSizeIdx] = useState(0);
   const [custom, setCustom] = useState(false);
   const [customW, setCustomW] = useState(800);
@@ -62,6 +63,7 @@ export default function NovoCatalogo() {
         soundStyle, volume, sparkles, vignette, paperTexture, flipSpeed, flipStyle,
       } satisfies Effects,
       whatsapp: whatsapp.trim(),
+      whatsappEnabled,
       pages: segment.pages().map((p, i) => {
         if (i === 0 && p.type === 'capa') {
           return {
@@ -77,22 +79,22 @@ export default function NovoCatalogo() {
       updatedAt: now,
     };
     upsertCatalog(catalog);
-    router.push(`/editar/${catalog.id}`);
+    router.push(`/editar/${catalog.id}/paginas`);
   }
 
   return (
-    <main className="shell">
-      <header className="topbar">
-        <Link href="/" className="logo">Folhe<b>ia</b></Link>
-        <Link href="/" className="btn">← Voltar</Link>
-      </header>
-      <h1 className="section-title" style={{ marginTop: 10 }}>Novo catálogo</h1>
+    <>
+      <AppNav ativo="novo" />
+      <main className="shell">
+      <h1 className="section-title" style={{ marginTop: 6 }}>Novo catálogo</h1>
       <p className="tagline">
         Escolha um modelo do seu segmento para começar — tema e páginas de exemplo
         já vêm prontos, e você troca tudo depois no editor.
       </p>
 
       <div className="form-grid">
+        <section className="panel form-grid" aria-label="Modelo">
+          <h3>1 · Modelo</h3>
         <div className="field">
           <label>Qual é o seu negócio?</label>
           <div className="choice-grid">
@@ -107,6 +109,10 @@ export default function NovoCatalogo() {
           </div>
         </div>
 
+        </section>
+
+        <section className="panel form-grid" aria-label="Dados do catálogo">
+          <h3>2 · Dados</h3>
         <div className="row-2">
           <div className="field">
             <label htmlFor="titulo">Título do catálogo</label>
@@ -120,17 +126,35 @@ export default function NovoCatalogo() {
           </div>
         </div>
 
-        <div className="field">
-          <label htmlFor="whatsapp">WhatsApp da loja (com DDD)</label>
-          <input id="whatsapp" type="tel" value={whatsapp}
-            onChange={(e) => setWhatsapp(e.target.value)}
-            placeholder="5511999999999" />
-          <span className="hint">
-            Formato: 55 + DDD + número, só dígitos. É para onde os botões de
-            pedido e o botão dentro do pop-up abrem a conversa. Opcional —
-            dá para preencher depois no editor.
+        <label className="switch-row">
+          <span>Usar WhatsApp neste catálogo
+            <small>Botões de pedido dentro do catálogo, abrindo conversa com a loja</small>
           </span>
-        </div>
+          <input type="checkbox" checked={whatsappEnabled}
+            onChange={(e) => setWhatsappEnabled(e.target.checked)} />
+        </label>
+        {whatsappEnabled ? (
+          <div className="field">
+            <label htmlFor="whatsapp">WhatsApp da loja (com DDD)</label>
+            <input id="whatsapp" type="tel" value={whatsapp}
+              onChange={(e) => setWhatsapp(e.target.value)}
+              placeholder="5511999999999" />
+            <span className="hint">
+              Formato: 55 + DDD + número. É para onde os botões de pedido e o
+              botão dentro do pop-up abrem a conversa. Sem número os botões
+              não aparecem — e dá para preencher depois no editor.
+            </span>
+          </div>
+        ) : (
+          <p className="hint">
+            Sem WhatsApp: o catálogo nasce só informativo, sem botões de
+            pedido. Dá para ligar depois, na subtela Catálogo do editor.
+          </p>
+        )}
+        </section>
+
+        <section className="panel form-grid" aria-label="Aparência">
+          <h3>3 · Tamanho e aparência</h3>
 
         <div className="field">
           <label>Tamanho da página</label>
@@ -289,6 +313,8 @@ export default function NovoCatalogo() {
           </div>
         </details>
 
+        </section>
+
         <div>
           <button type="button" className="btn btn-primary" onClick={create} style={{ padding: '13px 26px', fontSize: 15 }}>
             Criar e abrir o editor →
@@ -298,6 +324,7 @@ export default function NovoCatalogo() {
           </p>
         </div>
       </div>
-    </main>
+      </main>
+    </>
   );
 }
