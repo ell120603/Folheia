@@ -551,6 +551,7 @@ export default function Book({ catalog, compact = false, forceSingle = false, fo
     if (popupPage) popupCloseRef.current?.focus();
   }, [popupPage]);
   const touchX = useRef<number | null>(null);
+  const swipeAt = useRef(0); // clique logo após swipe não folheia de novo
 
   // Deslizar/fade mostram uma página por vez (também no desktop):
   // no livro aberto de duas páginas esses estilos não têm folha para animar.
@@ -662,6 +663,18 @@ export default function Book({ catalog, compact = false, forceSingle = false, fo
     ? 'rgba(212,175,55,.35)'
     : fx.ambientGlow === 'tema' ? catalog.theme.accent : null;
 
+  // Zonas de toque/clique: metade esquerda volta, direita avança.
+  // Elementos clicáveis da página (WhatsApp, Saiba mais, variantes,
+  // links, logo editável, texto rolável) não folheiam.
+  const cliqueFolhear = (e: React.MouseEvent<HTMLElement>) => {
+    if (Date.now() - swipeAt.current < 350) return;
+    if ((e.target as HTMLElement).closest(
+      'a, button, input, select, textarea, [role="button"], .capa-logo-editavel, .texto-corpo',
+    )) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    if (e.clientX - r.left < r.width / 2) prev(); else next();
+  };
+
   return (
     <div ref={stageRef} className={`book-stage${compact ? ' compact' : ''}`}
       style={{
@@ -673,8 +686,8 @@ export default function Book({ catalog, compact = false, forceSingle = false, fo
         if (touchX.current === null) return;
         const dx = e.changedTouches[0].clientX - touchX.current;
         touchX.current = null;
-        if (dx < -40) next();
-        if (dx > 40) prev();
+        if (dx < -40) { swipeAt.current = Date.now(); next(); }
+        if (dx > 40) { swipeAt.current = Date.now(); prev(); }
       }}>
       {!compact && glowColor && (
         <div className="ambient-glow" aria-hidden
@@ -695,16 +708,16 @@ export default function Book({ catalog, compact = false, forceSingle = false, fo
       {singleMode ? (
         <div
           className={`book-single flip-${fx.flipStyle} dir-${dir > 0 ? 'next' : 'prev'} sombra-${fx.bookShadow}`}
-          key={single} onClick={next}>
+          key={single} onClick={cliqueFolhear} title="Toque à esquerda para voltar · à direita para avançar">
           <PageView catalog={catalog} page={pages[single] ?? null} pageNumber={single + 1} onWhatsapp={onWhatsapp} onOpenPopup={openPopup} editableLogo={editableLogo} onLogoMove={onLogoMove} />
         </div>
       ) : (
-        <div className={`book sombra-${fx.bookShadow}${flipped === 0 ? ' fechado' : flipped === leaves.length ? ' fim' : ' aberto'}`}>
+        <div className={`book sombra-${fx.bookShadow}${flipped === 0 ? ' fechado' : flipped === leaves.length ? ' fim' : ' aberto'}`}
+          onClick={cliqueFolhear} title="Clique à esquerda para voltar · à direita para avançar">
           {leaves.map((leaf, i) => (
             <div key={i}
               className={`leaf${i < flipped ? ' flipped' : ''}${busy && (i === flipped - 1 || i === flipped) ? ' flipping' : ''}`}
-              style={{ zIndex: i < flipped ? i : leaves.length - i }}
-              onClick={() => (i < flipped ? prev() : next())}>
+              style={{ zIndex: i < flipped ? i : leaves.length - i }}>
               {/* Só as folhas perto da atual renderizam o conteúdo: livro
                   grande não mantém todas as páginas (com animações) vivas. */}
               <div className={`face front${fx.shadow ? ' com-sombra' : ''}`}>

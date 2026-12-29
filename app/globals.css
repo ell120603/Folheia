@@ -1145,3 +1145,92 @@ details.outros-textos[open] > summary { margin-bottom: 12px; }
   .thumb-item.drop-before::before { left: -6px; }
   .thumb-item.drop-after::after { right: -6px; }
 }
+
+/* ---------- responsividade mobile (prints ~412px) ----------
+   1) Barra do documento: nada de rolagem horizontal escondendo o
+      Publicar — ações viram grade de 4 colunas iguais, ícone sobre
+      rótulo curto, tudo visível em 360–430px.
+   2) Miniatura escala como slide: dentro dela as fontes usam só cqw
+      (proporcional à largura da página), sem os mínimos em px que
+      faziam título/descrição estourarem e se sobreporem. Vale para
+      o trilho desktop também, onde o defeito existia em menor grau.
+   3) Controles da prévia encolhem para caber ao lado do rótulo. */
+.thumb-pagina { container-type: inline-size; }
+.thumb-inner .capa-titulo { font-size: calc(6.2cqw * var(--escala-titulo, 1)); overflow-wrap: break-word; }
+.thumb-inner .capa-titulo-p { font-size: calc(4.6cqw * var(--escala-titulo, 1)); }
+.thumb-inner .capa-titulo-m { font-size: calc(6.2cqw * var(--escala-titulo, 1)); }
+.thumb-inner .capa-titulo-g { font-size: calc(8.2cqw * var(--escala-titulo, 1)); }
+.thumb-inner .capa-oferta-texto { font-size: calc(9cqw * var(--escala-oferta, 1)); }
+.thumb-inner .capa-sub { font-size: calc(2.6cqw * var(--escala-corpo, 1)); }
+.thumb-inner .capa-rodape { font-size: calc(2cqw * var(--escala-corpo, 1)); }
+.thumb-inner .pg-texto h2 { font-size: calc(5cqw * var(--escala-titulo, 1)); overflow-wrap: break-word; }
+.thumb-inner .pg-texto p { font-size: calc(2.8cqw * var(--escala-corpo, 1)); }
+.thumb-inner .corpo-p p { font-size: calc(2.3cqw * var(--escala-corpo, 1)); }
+.thumb-inner .corpo-m p { font-size: calc(2.7cqw * var(--escala-corpo, 1)); }
+.thumb-inner .corpo-g p { font-size: calc(3.3cqw * var(--escala-corpo, 1)); }
+.thumb-inner .pg-info h3 { font-size: calc(3.4cqw * var(--escala-titulo, 1)); overflow-wrap: break-word; }
+.thumb-inner .pg-info p, .thumb-inner .pg-desc p { font-size: calc(2.4cqw * var(--escala-corpo, 1)); }
+.thumb-inner .pg-preco del { font-size: calc(2.4cqw * var(--escala-preco, 1)); }
+.thumb-inner .pg-preco b { font-size: calc(4.4cqw * var(--escala-preco, 1)); }
+.thumb-inner .pg-promo { font-size: calc(2cqw * var(--escala-corpo, 1)); }
+.thumb-inner .pg-badge { font-size: calc(2.4cqw * var(--escala-badge, 1)); padding: .35em .9em; }
+.thumb-inner .pg-categoria { font-size: calc(2cqw * var(--escala-categoria, 1)); }
+.thumb-inner .pg-variante { font-size: calc(2.5cqw * var(--escala-variante, 1)); }
+.thumb-inner .pg-variantes { gap: .5em; }
+.thumb-inner .pg-secao h2 { font-size: calc(8cqw * var(--escala-titulo, 1)); overflow-wrap: break-word; }
+.thumb-inner .pg-secao p { font-size: calc(2.8cqw * var(--escala-corpo, 1)); }
+.thumb-inner .secao-rotulo { font-size: calc(2.2cqw * var(--escala-corpo, 1)); }
+.thumb-inner .pg-extra { font-size: calc(2.6cqw * var(--extra-scale, 1)); }
+.thumb-inner .pg-esgotado { font-size: 4cqw; }
+.thumb-inner .pg-cta { font-size: calc(2.8cqw * var(--escala-cta, 1)); }
+.thumb-inner .pg-num { font-size: 2.2cqw; }
+.thumb-inner .pg-sem-foto { font-size: 2.6cqw; padding: 6%; }
+.thumb-inner .texto-corpo { overflow: hidden; padding-right: 0; }
+
+@media (max-width: 700px) {
+  /* Barra do documento em duas linhas que cabem: identidade +
+     desfazer/refazer em cima, 4 ações iguais embaixo. */
+  .doc-bar { gap: 6px; }
+  .doc-identidade { flex: 1 1 0; }
+  .doc-titulo { font-size: 16px; }
+  .doc-sub { gap: 6px; }
+  .doc-sub code { min-width: 0; }
+  .doc-grupo .icon-btn { width: 36px; height: 36px; }
+  .doc-acoes {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px; overflow: visible; padding-bottom: 0;
+  }
+  .doc-acao, .doc-publicar {
+    flex-direction: column; gap: 3px; min-width: 0;
+    padding: 7px 2px; min-height: 48px;
+    font-size: 11px; line-height: 1.15; text-align: center;
+    white-space: normal; overflow-wrap: break-word;
+  }
+  .doc-acao svg, .doc-publicar svg { width: 18px; height: 18px; }
+
+  /* Miniaturas um pouco maiores no celular: texto proporcional
+     continua legível e o arrastar tem alvo melhor. */
+  .thumb-item { width: 118px; contain-intrinsic-size: auto 225px; }
+  .thumb-rail { gap: 8px; }
+
+  /* Prévia: rótulo e zoom na mesma linha, sem cortar o Ajustar. */
+  .canvas-toolbar { flex-wrap: nowrap; gap: 8px; }
+  .canvas-rotulo { font-size: 13.5px; min-width: 0; }
+  .zoom-controls { gap: 4px; flex: none; margin-left: auto; }
+  .zoom-controls .mini-btn { width: 32px; height: 32px; font-size: 15px; }
+  .zoom-label { min-width: 36px; font-size: 12.5px; }
+  .zoom-controls .btn-small { padding: 5px 9px; min-height: 32px; font-size: 12.5px; }
+
+  /* Dashboard e painéis sem rolagem horizontal em 360–430px. */
+  .catalog-info { min-width: min(200px, 100%); }
+  .catalog-actions .btn { flex: 1 1 auto; }
+  .stats-grid { gap: 10px; }
+  .chart { gap: 5px; }
+  .add-row .btn { padding: 5px 2px; font-size: 12px; white-space: nowrap; }
+  .editor-tab span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+}
+@media (max-width: 380px) {
+  .canvas-rotulo { font-size: 12.5px; }
+  .doc-acao, .doc-publicar { font-size: 10.5px; }
+  .thumb-item { width: 108px; }
+}

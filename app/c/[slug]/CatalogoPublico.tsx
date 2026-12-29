@@ -59,7 +59,7 @@ export default function CatalogoPublico() {
         onWhatsapp={(page) => recordViewEvent(catalog.id, 'whatsapp', page)}
         onPopup={(page) => recordViewEvent(catalog.id, 'popup', page)} />
       <p className="public-foot">
-        Toque ou clique para folhear · feito com <Link href="/">Folheia</Link>
+        Toque à esquerda para voltar · à direita para avançar · feito com <Link href="/">Folheia</Link>
       </p>
     </main>
   );
