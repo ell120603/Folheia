@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  Catalog, COVER_LAYOUTS, CoverLayout, Effects, FlipSpeed, FlipStyle,
+  Catalog, COVER_LAYOUTS, CoverLayout, Effects, FONT_OPTIONS, FONT_STACKS, FlipSpeed, FlipStyle, FontKind,
   PAGE_LAYOUTS, PageLayout, SIZE_PRESETS, SOUND_STYLES, SoundStyle, THEME_PRESETS,
 } from '@/lib/types';
 import { playPageSound } from '@/lib/sound';
@@ -35,6 +35,7 @@ export default function NovoCatalogo() {
   const [flipSpeed, setFlipSpeed] = useState<FlipSpeed>('normal');
   const [flipStyle, setFlipStyle] = useState<FlipStyle>('3d');
   const [itemLayout, setItemLayout] = useState<PageLayout>('padrao');
+  const [font, setFont] = useState<FontKind | null>(null); // null = fonte do tema
 
   const effectiveThemeName = themeName ?? segment.themeName;
 
@@ -57,7 +58,11 @@ export default function NovoCatalogo() {
       subtitle: subtitle.trim() || segment.exampleSubtitle,
       status: 'rascunho',
       size,
-      theme: { ...(themePreset ? { ...themePreset.theme } : templateTheme(segment)), defaultPageLayout: itemLayout },
+      theme: {
+        ...(themePreset ? { ...themePreset.theme } : templateTheme(segment)),
+        ...(font ? { font } : {}),
+        defaultPageLayout: itemLayout,
+      },
       effects: {
         sound: soundStyle !== 'nenhum', shine, shadow: true, zoom: true,
         soundStyle, volume, sparkles, vignette, paperTexture, flipSpeed, flipStyle,
@@ -204,6 +209,25 @@ export default function NovoCatalogo() {
               </button>
             ))}
           </div>
+        </div>
+
+        <div className="field">
+          <label htmlFor="fonte">Fonte dos textos</label>
+          <div className="font-row">
+            <select id="fonte" value={font ?? ''}
+              style={{ fontFamily: font ? FONT_STACKS[font] : undefined }}
+              onChange={(e) => setFont((e.target.value || null) as FontKind | null)}>
+              <option value="">Padrão do tema escolhido</option>
+              {FONT_OPTIONS.map((f) => (
+                <option key={f.id} value={f.id} style={{ fontFamily: FONT_STACKS[f.id] }}>
+                  {f.name}
+                </option>
+              ))}
+            </select>
+            <span className="font-amostra"
+              style={{ fontFamily: font ? FONT_STACKS[font] : undefined }} aria-hidden>Aa</span>
+          </div>
+          <span className="hint">Depois, no editor, cada página pode ter fonte e tamanho próprios por texto.</span>
         </div>
 
         <div className="field">

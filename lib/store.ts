@@ -51,16 +51,25 @@ function write(key: string, value: unknown): void {
   }
 }
 
+// Cache em memória: sem ele, cada salvamento automático relia e fazia
+// JSON.parse de TODOS os catálogos (com imagens data URL) no localStorage,
+// travando a digitação. A escrita continua completa (limite do localStorage),
+// mas a leitura/parse acontece uma vez por sessão.
+let catalogsCache: Catalog[] | null = null;
+
 export function loadCatalogs(): Catalog[] {
+  if (catalogsCache) return catalogsCache;
   const existing = read<Catalog[]>(CATALOGS_KEY);
-  if (existing) return existing;
+  if (existing) { catalogsCache = existing; return existing; }
   const seed = seedCatalog();
-  write(CATALOGS_KEY, [seed]);
+  catalogsCache = [seed];
+  write(CATALOGS_KEY, catalogsCache);
   write(EVENTS_KEY, seedEvents(seed.id));
-  return [seed];
+  return catalogsCache;
 }
 
 export function saveCatalogs(catalogs: Catalog[]): void {
+  catalogsCache = catalogs;
   write(CATALOGS_KEY, catalogs);
 }
 
@@ -68,9 +77,10 @@ export function upsertCatalog(catalog: Catalog): void {
   const all = loadCatalogs();
   const idx = all.findIndex((c) => c.id === catalog.id);
   const next = { ...catalog, updatedAt: new Date().toISOString() };
-  if (idx >= 0) all[idx] = next;
-  else all.unshift(next);
-  saveCatalogs(all);
+  const lista = idx >= 0
+    ? all.map((c, i) => (i === idx ? next : c))
+    : [next, ...all];
+  saveCatalogs(lista);
 }
 
 export function deleteCatalog(id: string): void {

@@ -80,7 +80,8 @@ Mapa de rotas:
   história, serviços e condições — ou Genérico) e receba tema e páginas de exemplo coerentes —
   é só ponto de partida, tudo muda depois. Na seção **Personalizar** já dá
   para escolher som (com botão Ouvir), efeitos, velocidade/estilo de virada e
-  layout padrão das páginas de item. A tela é dividida em três seções —
+  layout padrão das páginas de item e **fonte dos textos** (30 fontes do
+  sistema, nome mostrado na própria fonte). A tela é dividida em três seções —
   **1 · Modelo**, **2 · Dados**, **3 · Tamanho e aparência**. Nos Dados, o
   **WhatsApp é ligável/desligável** (desligado por padrão): ligado, pede o
   número da loja (55 + DDD + número, para onde os botões de pedido abrem);
@@ -92,10 +93,14 @@ Mapa de rotas:
   é uma URL própria — link direto e voltar/avançar do navegador funcionam, e
   trocar de subtela não perde edição (salvamento automático + salvar ao sair)
   nem o desfazer/refazer da sessão. O layout segue os grandes editores
-  (PowerPoint/Canva): **trilho de miniaturas** das páginas à esquerda
-  (miniatura visual de capa/item/texto/seção com número e título; clicar
-  troca a página e o canvas acompanha, arrastar reordena, ↑↓/duplicar/
-  excluir ali mesmo, botões + Capa/+ Item/+ Texto/+ Seção embaixo),
+  (PowerPoint/Canva): **trilho compacto de miniaturas** das páginas à
+  esquerda (miniatura visual pequena de capa/item/texto/seção com número e
+  título, várias visíveis de uma vez; clicar troca a página e o canvas
+  acompanha, arrastar a miniatura reordena, ↑↓/duplicar/excluir em ícones
+  pequenos, botões + Capa/+ Item/+ Texto/+ Seção embaixo). Miniaturas são
+  leves (sem partículas/brilho/animações) e memoizadas, o livro só mantém
+  vivas as folhas perto da atual e o salvamento automático tem debounce —
+  digitar e clicar não re-renderiza o editor inteiro,
   **canvas central** com **prévia única** do livro sobre mesa neutra clara
   (livro aberto quando cabe, página única em largura menor, zoom com
   Ajustar) e **painel de
@@ -113,7 +118,16 @@ Mapa de rotas:
   **foto encaixada** sobre o fundo do tema ou **foto na página toda**
   (quando a foto já vem com o fundo dela); **capa editável** com 4 layouts
   (clássica, oferta com texto grande no topo, foto total e minimalista), cor e
-  tamanho do título; **upload ajustado ao tamanho da página** (a foto nasce
+  tamanho do título e **logo livre da capa** (upload de PNG com
+  transparência, tamanho por slider e posição arrastando o logo direto na
+  prévia — ou pelos sliders X/Y —, salva em % da página e igual no link
+  público); **fonte e tamanho por texto** em cada página (bloco “Texto:
+  fonte e tamanho” para título e descrição, mantidas as opções de
+  alinhamento/posição, mais controles próprios para oferta da capa, texto
+  extra, preço, etiqueta, botão de WhatsApp, categoria, variantes e
+  pop-up; 30 fontes do sistema com amostra “Aa”, tamanhos P/M/G/GG ou
+  slider fino de 70% a 170%, sempre com “padrão do tema”); **upload
+  ajustado ao tamanho da página** (a foto nasce
   exatamente em 800×1000 etc., cortando o excesso ou completando as bordas com
   cor), com zoom e posição que **reenquadram a foto já enviada ao vivo**, sem
   reenviar, e dimensões da foto × página sempre visíveis; painel de
@@ -164,8 +178,11 @@ catálogo; quem prefere menos movimento no sistema
 Layouts de página de item (**padrão**, **foto total**, **dividido**,
 **centralizado**, **informativo**), alinhamento do texto por página, cor do preço e da
 etiqueta, mostrar/ocultar número da página, índice e WhatsApp flutuante no
-público, 7 fontes do sistema (serifada clássica/moderna, sem serifa
-limpa/forte, display, manuscrita, mono), duplicar página e campo de
+público, 30 fontes do sistema (Georgia, Palatino, Segoe UI, Arial,
+Verdana, Century Gothic, Times, Garamond, Didot/Bodoni, Impact, Brush
+Script, Courier e mais — sem baixar fonte da web, com fallback automático
+se o aparelho não tiver a fonte), fonte/tamanho por texto em cada página,
+duplicar página e campo de
 **validade da promoção** no rodapé dos itens.
 
 ### Texto livre e catálogo informativo
@@ -198,20 +215,20 @@ fora ou com **Esc**. Tudo personalizável por página, em dois grupos no editor:
 
 - **Botão:** texto, posição (baixo-centro, baixo-direita, baixo-esquerda ou
   topo-direita), estilo (pílula, selo ou só texto), tamanho P/M/G, ícone
-  (ⓘ, + ou ?), cor de fundo e do texto (ou padrão do tema) e pulso suave
-  opcional para chamar atenção.
+  (ⓘ, + ou ?), cor de fundo e do texto (ou padrão do tema), pulso suave
+  opcional para chamar atenção e **fonte/tamanho próprios**.
 - **Janela:** título, texto, estilo (cartão central ou folha subindo de
   baixo), tamanho P/M/G, cores de fundo/texto (ou padrão do tema),
   **imagem dentro do pop-up** (faixa no topo ou fundo da janela com véu
   para leitura), **animação de abertura** (subir, fade ou zoom; sem
   animação se o aparelho pede movimento reduzido) e **fundo atrás da
   janela** (escuro, desfoque, claro ou nenhum — mesmo sem fundo, clicar
-  fora continua fechando).
+  fora continua fechando) e **fonte/tamanho do título e do texto**.
 - **Botão de ação dentro do pop-up:** texto livre no rodapé da janela,
   levando ao **WhatsApp da loja** (mensagem pronta citando o item) ou a um
-  **link externo** (http/https, abre em nova aba). Sem texto, sem botão;
-  a cor acompanha a do botão “Saiba mais” e o clique no WhatsApp entra
-  nas estatísticas com a página de origem.
+  **link externo** (http/https, abre em nova aba), com fonte/tamanho
+  próprios. Sem texto, sem botão; a cor acompanha a do botão “Saiba mais”
+  e o clique no WhatsApp entra nas estatísticas com a página de origem.
 
 Temas prontos: Preto & Ouro, Branco clean, Rosa beauty, Verde natural, Azul
 confiança, Vermelho apetite e Grafite urbano — e qualquer cor pode ser

@@ -52,9 +52,10 @@ Abrir **http://localhost:3000**. Para parar: `Ctrl+C` e depois
 - [ ] Abrir **Personalizar sons, efeitos e páginas** → escolher som, efeitos e layout de item → **Criar e abrir o editor** → cai na subtela **Páginas** do editor (`/editar/…/paginas`) com capa + itens + contracapa.
 
 ### 3. Editor: miniaturas, canvas e subtelas
-- [ ] Editor estilo PowerPoint/Canva: **miniaturas visuais** das páginas à esquerda (número + título + tipo), **canvas** com o livro no centro sobre mesa clara, **propriedades** da página selecionada à direita.
-- [ ] Clicar numa miniatura → propriedades trocam e o canvas mostra aquela página; miniatura selecionada fica destacada.
-- [ ] **Arrastar** uma miniatura para outra posição → ordem muda; botões ↑↓, duplicar (⧉) e excluir (✕) na miniatura também funcionam.
+- [ ] Editor estilo PowerPoint/Canva: **miniaturas visuais compactas** das páginas à esquerda (várias visíveis, número + título + tipo), **canvas** com o livro no centro sobre mesa clara, **propriedades** da página selecionada à direita — nada cortado na borda do painel, também em janela de notebook (~1024px).
+- [ ] Clicar numa miniatura → responde na hora, propriedades trocam e o canvas mostra aquela página; miniatura selecionada fica destacada. Digitar título/descrição não trava.
+- [ ] **Arrastar** uma miniatura para outra posição → ordem muda; botões ↑↓, duplicar (⧉) e excluir (✕) na miniatura também funcionam no primeiro clique.
+- [ ] Menu do topo e abas (**Páginas · Catálogo · Aparência · Compartilhar**) clicáveis em toda a área; **+ Capa/+ Item/+ Texto/+ Seção** criam a página já selecionada.
 - [ ] No canvas, mexer no **zoom** (− / + / Ajustar) → prévia única muda de tamanho sem quebrar o layout; estreitando a janela, o livro aberto vira página única sozinho.
 - [ ] Trocar de subtela pelas abas (**Páginas · Catálogo · Aparência · Compartilhar**) → a URL muda de verdade; **voltar/avançar do navegador** funciona; colar a URL de uma subtela direto também abre nela.
 - [ ] Editar algo e trocar de subtela na hora → edição não se perde (salvo); **Ctrl+Z** continua desfazendo mesmo depois de trocar de subtela.
@@ -64,9 +65,10 @@ Abrir **http://localhost:3000**. Para parar: `Ctrl+C` e depois
 - [ ] Na subtela **Páginas**, selecionar a miniatura da capa → painel **Capa** nas propriedades, com 4 layouts: clássica, oferta, foto total, minimalista.
 - [ ] Layout **oferta** → campo de texto de oferta aparece; escrever "BLACK FRIDAY" → texto grande no topo da prévia.
 - [ ] Trocar cor e tamanho do título → prévia muda na hora; **Voltar ao padrão** desfaz a cor.
+- [ ] **Logo da capa**: **Enviar logo** (PNG transparente) → logo aparece na capa; **arrastar o logo na prévia** para outro canto → fica onde soltou; sliders de tamanho/X/Y também movem; **Remover logo** some com ele. No link público o logo está no mesmo lugar e folhear continua funcionando.
 
 ### 5. Upload ajustado + remover fundo branco
-- [ ] Selecionar um item → painel **Envio de foto** → enviar uma foto qualquer → dimensões mostram **Foto: 800×1000 · Página: 800×1000** (ou o tamanho escolhido).
+- [ ] Selecionar um item → painel **Envio de foto** → **Enviar foto** abre o seletor no primeiro clique → enviar uma foto qualquer → dimensões mostram **Foto: 800×1000 · Página: 800×1000** (ou o tamanho escolhido).
 - [ ] Alternar **Cortar / Completar** e enviar de novo → cortar preenche a página; completar mostra a foto inteira com bordas na cor escolhida.
 - [ ] Enviar foto de produto em **fundo branco** com **Remover fundo branco** ligado → fundo some e o fundo do tema aparece atrás do produto.
 - [ ] Mexer nos sliders de **zoom e posição** → foto reenquadra ao vivo na prévia, sem reenviar.
@@ -91,7 +93,9 @@ Abrir **http://localhost:3000**. Para parar: `Ctrl+C` e depois
 - [ ] **Texto extra livre**: escrever "NOVO" → selo aparece no topo direito; trocar para **faixa** e **simples**, mudar o canto e a cor → prévia acompanha; apagar o texto some com o bloco.
 - [ ] **Alinhamento do texto** esquerda/centralizado → texto acompanha.
 - [ ] **Duplicar página** (botão ⧉ na miniatura) → cópia entra logo abaixo, já selecionada.
-- [ ] Subtela **Aparência**, painel **Tema e fundo**: trocar **fonte**, **cor do preço** e **cor da etiqueta** → itens refletem no canvas.
+- [ ] Subtela **Aparência**, painel **Tema e fundo**: trocar **fonte do tema** (30 opções, nome na própria fonte, amostra Aa ao lado), **cor do preço** e **cor da etiqueta** → itens refletem no canvas, sem estourar o painel lateral.
+- [ ] Em qualquer página, bloco **Texto: fonte e tamanho** → trocar fonte do **título** e da **descrição** e tamanhos P/M/G/GG ou slider fino → prévia muda só naquela página; voltar para **Padrão do tema** restaura.
+- [ ] Item → **Fonte e tamanho dos outros textos** → preço, etiqueta, botão, categoria e variantes mudam de fonte/tamanho; texto extra, oferta da capa e pop-up (botão, título, texto e botão de ação) também têm fonte/tamanho próprios.
 - [ ] Subtela **Catálogo**: preencher **validade da promoção** → texto aparece no rodapé dos itens.
 - [ ] Desligar **número da página** → números somem das páginas.
 
@@ -117,7 +121,7 @@ Abrir **http://localhost:3000**. Para parar: `Ctrl+C` e depois
 
 ### 11. Pop-up “Saiba mais” (botão + janela personalizáveis)
 - [ ] No editor, selecionar um item → painel **Pop-up “Saiba mais”** → ligar → botão aparece na prévia, embaixo no centro.
-- [ ] Grupo **Botão**: trocar texto, posição (4 cantos/centro), estilo (pílula/selo/só texto), tamanho P/M/G, ícone (ⓘ/+/ ?/nenhum), cores e **pulso** → prévia acompanha na hora.
+- [ ] Grupo **Botão**: trocar texto, posição (4 cantos/centro), estilo (pílula/selo/só texto), tamanho P/M/G, ícone (ⓘ/+/ ?/nenhum), cores, **pulso** e **fonte/tamanho do botão** → prévia acompanha na hora.
 - [ ] Grupo **Janela**: título e texto longo em parágrafos, estilo **cartão** e **folha**, tamanho P/M/G e cores → clicar no botão na prévia abre a janela.
 - [ ] Fechar de três jeitos: **X**, clicando fora e **Esc** → fecha nos três; folhear continua funcionando fora do botão.
 - [ ] No catálogo público, abrir o pop-up e voltar às **Estatísticas** → aberturas de “Saiba mais” sobem, com a página na lista de mais clicadas.

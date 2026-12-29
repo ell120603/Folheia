@@ -1,15 +1,15 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Book, { PageView } from '@/components/Book';
 import ShareQr from '@/components/ShareQr';
 import AppNav from '@/components/AppNav';
 import {
   Catalog, COVER_LAYOUTS, CoverLayout, EXTRA_POSITIONS, EXTRA_STYLES,
-  ExtraPosition, ExtraStyle, FONT_OPTIONS, FlipSpeed, FlipStyle,
+  ExtraPosition, ExtraStyle, FONT_OPTIONS, FONT_STACKS, FlipSpeed, FlipStyle,
   PAGE_LAYOUTS, Page, PageLayout, SIZE_PRESETS, SOUND_STYLES, SoundStyle,
-  TEXT_LAYOUTS, TEXT_POSITIONS, TextLayout, TextPosition,
+  TEXT_LAYOUTS, TEXT_POSITIONS, TextFont, TextLayout, TextPosition,
   THEME_PRESETS, TitleSize, resolveEffects, whatsappLigado,
 } from '@/lib/types';
 import { playPageSound } from '@/lib/sound';
@@ -22,6 +22,131 @@ import {
 const TYPE_LABEL: Record<Page['type'], string> = {
   capa: 'Capa', produto: 'Item', texto: 'Texto', secao: 'Seção',
 };
+
+
+/** Seletor de fonte (nome na própria fonte + amostra) e tamanho (presets + slider). */
+function FontSizeControl({ label, font, scale, themeFont, onFont, onScale }: {
+  label: string;
+  font?: TextFont;
+  scale?: number;
+  themeFont: Catalog['theme']['font'];
+  onFont: (f: TextFont | undefined) => void;
+  onScale: (v: number) => void;
+}) {
+  const atual = scale ?? 100;
+  const stack = font && font !== 'tema' ? FONT_STACKS[font] : FONT_STACKS[themeFont];
+  return (
+    <div className="field">
+      <label>{label}</label>
+      <div className="font-row">
+        <select value={font ?? 'tema'} style={{ fontFamily: stack }}
+          aria-label={`Fonte: ${label}`}
+          onChange={(e) => onFont(e.target.value === 'tema' ? undefined : e.target.value as TextFont)}>
+          <option value="tema">Padrão do tema</option>
+          {FONT_OPTIONS.map((f) => (
+            <option key={f.id} value={f.id} style={{ fontFamily: FONT_STACKS[f.id] }}>
+              {f.name}
+            </option>
+          ))}
+        </select>
+        <span className="font-amostra" style={{ fontFamily: stack }} aria-hidden>Aa</span>
+      </div>
+      <div className="size-presets" role="group" aria-label={`Tamanho: ${label}`}>
+        {([[85, 'P'], [100, 'M'], [120, 'G'], [145, 'GG']] as const).map(([v, name]) => (
+          <button key={v} type="button"
+            className={`choice${atual === v ? ' selected' : ''}`}
+            onClick={() => onScale(v)}><b>{name}</b></button>
+        ))}
+      </div>
+      <div className="slider-row">
+        <label>Tamanho fino <b>{atual}%</b></label>
+        <input type="range" min={70} max={170} step={5} value={atual}
+          aria-label={`Tamanho fino: ${label}`}
+          onChange={(e) => onScale(Number(e.target.value))} />
+      </div>
+    </div>
+  );
+}
+
+/** Upload com botão/label associado: 1º clique abre o seletor, sempre. */
+function UploadButton({ id, label, accept, busy, onFile }: {
+  id: string; label: string; accept: string; busy?: boolean;
+  onFile: (file: File | undefined) => void;
+}) {
+  return (
+    <span className="upload-linha">
+      <label className="btn btn-small upload-btn" htmlFor={id} aria-disabled={busy || undefined}>
+        {busy ? 'Enviando…' : label}
+      </label>
+      <input id={id} className="upload-input-oculto" type="file" accept={accept}
+        disabled={busy}
+        onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ''; }} />
+    </span>
+  );
+}
+
+interface ThumbProps {
+  catalog: Catalog; page: Page; index: number; selected: boolean; dragging: boolean;
+  onSelect: (id: string) => void;
+  onMove: (id: string, dir: -1 | 1) => void;
+  onDuplicate: (id: string) => void;
+  onRemove: (id: string) => void;
+  onDragStart: (id: string) => void;
+  onDragEnd: () => void;
+  onDrop: (id: string) => void;
+}
+
+/** Miniatura leve e memoizada: digitar numa página não re-renderiza as outras. */
+const ThumbItem = memo(function ThumbItem({
+  catalog, page: p, index: i, selected, dragging,
+  onSelect, onMove, onDuplicate, onRemove, onDragStart, onDragEnd, onDrop,
+}: ThumbProps) {
+  return (
+    <div
+      className={`thumb-item${selected ? ' selected' : ''}${dragging ? ' dragging' : ''}`}
+      onClick={() => onSelect(p.id)} role="button" tabIndex={0}
+      aria-current={selected ? 'true' : undefined}
+      aria-label={`Página ${i + 1}: ${p.title || TYPE_LABEL[p.type]}`}
+      title="Clique para editar · arraste a miniatura para reordenar"
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(p.id); } }}>
+      <div className="thumb-pagina" draggable
+        style={{ aspectRatio: `${catalog.size.w} / ${catalog.size.h}` }}
+        onDragStart={(e) => { onDragStart(p.id); e.dataTransfer.effectAllowed = 'move'; }}
+        onDragEnd={onDragEnd}
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => { e.preventDefault(); onDrop(p.id); }}>
+        <div className="thumb-inner" aria-hidden>
+          <PageView catalog={catalog} page={p} pageNumber={i + 1} thumbnail />
+        </div>
+        <span className="thumb-num">{i + 1}</span>
+      </div>
+      <div className="thumb-meta">
+        <span className="thumb-nome">{p.title || '(sem título)'}</span>
+        <span className="thumb-tipo">{TYPE_LABEL[p.type]}</span>
+      </div>
+      <div className="thumb-acoes">
+        <button type="button" className="mini-btn" title="Mover para cima" draggable={false}
+          aria-label={`Mover página ${i + 1} para cima`}
+          onClick={(e) => { e.stopPropagation(); onMove(p.id, -1); }}>↑</button>
+        <button type="button" className="mini-btn" title="Mover para baixo" draggable={false}
+          aria-label={`Mover página ${i + 1} para baixo`}
+          onClick={(e) => { e.stopPropagation(); onMove(p.id, 1); }}>↓</button>
+        <button type="button" className="mini-btn" title="Duplicar página" draggable={false}
+          aria-label={`Duplicar página ${i + 1}`}
+          onClick={(e) => { e.stopPropagation(); onDuplicate(p.id); }}>⧉</button>
+        <button type="button" className="mini-btn" title="Excluir página" draggable={false}
+          aria-label={`Excluir página ${i + 1}`}
+          onClick={(e) => { e.stopPropagation(); onRemove(p.id); }}>✕</button>
+      </div>
+    </div>
+  );
+}, (a, b) =>
+  a.page === b.page && a.index === b.index && a.selected === b.selected
+  && a.dragging === b.dragging
+  && a.catalog.theme === b.catalog.theme
+  && a.catalog.size === b.catalog.size
+  && a.catalog.subtitle === b.catalog.subtitle
+  && a.catalog.promoNote === b.catalog.promoNote);
 
 export type EditorSecao = 'paginas' | 'catalogo' | 'aparencia' | 'compartilhar' | 'previa';
 
@@ -57,6 +182,8 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
   const [measured, setMeasured] = useState<Record<string, { w: number; h: number } | null>>({});
   const [dragId, setDragId] = useState<string>('');
   const [zoom, setZoom] = useState(100); // zoom do canvas (%)
+  const [uploadBusy, setUploadBusy] = useState('');
+  const [logoRemoveWhite, setLogoRemoveWhite] = useState(false);
   const [importText, setImportText] = useState('');
   const [importMsg, setImportMsg] = useState('');
   const [pricePercent, setPricePercent] = useState('-20');
@@ -71,6 +198,8 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
   const saveTimer = useRef<number | null>(null);
   const firstLoad = useRef(true);
   const catalogRef = useRef<Catalog | null>(null);
+  const selectedIdRef = useRef('');
+  const idleRef = useRef<number | null>(null);
 
   useEffect(() => {
     const found = loadCatalogs().find((c) => c.id === id);
@@ -80,6 +209,7 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
       historyRef.current = { past: [], future: [] };
       setCanUndo(false); setCanRedo(false);
     }
+    catalogRef.current = found;
     setCatalog(found);
     setSelectedId(
       found.pages.some((x) => x.id === sessao.selectedId)
@@ -87,26 +217,51 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
   }, [id]);
 
   // Lembra a página selecionada entre as subtelas.
-  useEffect(() => { if (sessao.id === id) sessao.selectedId = selectedId; }, [id, selectedId]);
+  useEffect(() => {
+    selectedIdRef.current = selectedId;
+    if (sessao.id === id) sessao.selectedId = selectedId;
+  }, [id, selectedId]);
 
-  // Salvamento automático com debounce curto
+  // Salvamento automático com debounce + tempo ocioso: escrever no
+  // localStorage (JSON com imagens) não pode travar a digitação.
   useEffect(() => {
     catalogRef.current = catalog;
     if (!catalog) return;
     if (firstLoad.current) { firstLoad.current = false; return; }
     setSaved(false);
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
+    if (idleRef.current !== null && 'cancelIdleCallback' in window) {
+      window.cancelIdleCallback(idleRef.current);
+    }
     saveTimer.current = window.setTimeout(() => {
-      upsertCatalog(catalog);
-      setSaved(true);
-    }, 450);
-    return () => { if (saveTimer.current) window.clearTimeout(saveTimer.current); };
+      const gravar = () => { upsertCatalog(catalog); setSaved(true); };
+      if ('requestIdleCallback' in window) {
+        idleRef.current = window.requestIdleCallback(gravar, { timeout: 1200 });
+      } else gravar();
+    }, 650);
+    return () => {
+      if (saveTimer.current) window.clearTimeout(saveTimer.current);
+      if (idleRef.current !== null && 'cancelIdleCallback' in window) {
+        window.cancelIdleCallback(idleRef.current);
+        idleRef.current = null;
+      }
+    };
   }, [catalog]);
 
   // Ao trocar de subtela (ou sair do editor), salva na hora o que estiver
   // pendente no debounce — navegar nunca perde edição.
-  useEffect(() => () => {
-    if (catalogRef.current && !firstLoad.current) upsertCatalog(catalogRef.current);
+  useEffect(() => {
+    const flush = () => {
+      if (catalogRef.current && !firstLoad.current) upsertCatalog(catalogRef.current);
+    };
+    const onVis = () => { if (document.visibilityState === 'hidden') flush(); };
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('pagehide', flush);
+      flush();
+    };
   }, []);
 
   const selectedPage = catalog?.pages.find((p) => p.id === selectedId) ?? catalog?.pages[0];
@@ -160,9 +315,12 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
 
   function applyCatalog(next: Catalog) {
     // Histórico em memória da sessão; digitação seguida vira um passo só.
+    // Base sempre a mais recente (ref): handler antigo/miniatura memoizada
+    // nunca desfaz uma edição nova sem querer.
+    const base = catalogRef.current ?? atual;
     const now = Date.now();
-    if (now - lastHistoryAt.current > 800) {
-      historyRef.current.past = [...historyRef.current.past.slice(-59), atual];
+    if (now - lastHistoryAt.current > 800 && base !== next) {
+      historyRef.current.past = [...historyRef.current.past.slice(-59), base];
     }
     lastHistoryAt.current = now;
     historyRef.current.future = [];
@@ -170,17 +328,20 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
     sessao.future = historyRef.current.future;
     setCanUndo(true);
     setCanRedo(false);
+    catalogRef.current = next;
     setCatalog(next);
   }
+  const baseAtual = () => catalogRef.current ?? atual;
   function undo() {
     const { past, future } = historyRef.current;
     if (!past.length) return;
     const prev = past[past.length - 1];
-    historyRef.current = { past: past.slice(0, -1), future: [atual, ...future] };
+    historyRef.current = { past: past.slice(0, -1), future: [baseAtual(), ...future] };
     sessao.past = historyRef.current.past;
     sessao.future = historyRef.current.future;
     setCanUndo(historyRef.current.past.length > 0);
     setCanRedo(true);
+    catalogRef.current = prev;
     setCatalog(prev);
     if (!prev.pages.some((x) => x.id === selectedId)) setSelectedId(prev.pages[0]?.id ?? '');
   }
@@ -188,74 +349,89 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
     const { past, future } = historyRef.current;
     if (!future.length) return;
     const next = future[0];
-    historyRef.current = { past: [...past, atual], future: future.slice(1) };
+    historyRef.current = { past: [...past, baseAtual()], future: future.slice(1) };
     sessao.past = historyRef.current.past;
     sessao.future = historyRef.current.future;
     setCanUndo(true);
     setCanRedo(historyRef.current.future.length > 0);
+    catalogRef.current = next;
     setCatalog(next);
     if (!next.pages.some((x) => x.id === selectedId)) setSelectedId(next.pages[0]?.id ?? '');
   }
 
   undoRef.current = undo;
   redoRef.current = redo;
-  const update = (patch: Partial<Catalog>) => applyCatalog({ ...catalog, ...patch });
-  const updateTheme = (patch: Partial<Catalog['theme']>) =>
-    applyCatalog({ ...catalog, theme: { ...catalog.theme, ...patch } });
-  const updateEffects = (patch: Partial<Catalog['effects']>) =>
-    applyCatalog({ ...catalog, effects: { ...catalog.effects, ...patch } });
-  const updatePage = (patch: Partial<Page>) => {
-    if (!page) return;
+  const update = (patch: Partial<Catalog>) => applyCatalog({ ...baseAtual(), ...patch });
+  const updateTheme = (patch: Partial<Catalog['theme']>) => {
+    const base = baseAtual();
+    applyCatalog({ ...base, theme: { ...base.theme, ...patch } });
+  };
+  const updateEffects = (patch: Partial<Catalog['effects']>) => {
+    const base = baseAtual();
+    applyCatalog({ ...base, effects: { ...base.effects, ...patch } });
+  };
+  const updatePageById = (pageId: string, patch: Partial<Page>) => {
+    const base = baseAtual();
     applyCatalog({
-      ...catalog,
-      pages: catalog.pages.map((p) => (p.id === page.id ? { ...p, ...patch } : p)),
+      ...base,
+      pages: base.pages.map((p) => (p.id === pageId ? { ...p, ...patch } : p)),
     });
+  };
+  const updatePage = (patch: Partial<Page>) => {
+    const alvo = selectedIdRef.current || page?.id;
+    if (alvo) updatePageById(alvo, patch);
   };
 
   function addPage(type: Page['type']) {
-    if (!catalog) return;
+    const base = baseAtual();
     const p = newPage(type);
-    if (type === 'produto' && catalog.theme.defaultPageLayout) {
-      p.pageLayout = catalog.theme.defaultPageLayout;
+    if (type === 'produto' && base.theme.defaultPageLayout) {
+      p.pageLayout = base.theme.defaultPageLayout;
     }
-    const idx = catalog.pages.findIndex((x) => x.id === selectedId);
-    const pages = [...catalog.pages];
+    const idx = base.pages.findIndex((x) => x.id === (selectedIdRef.current || selectedId));
+    const pages = [...base.pages];
     pages.splice(idx >= 0 ? idx + 1 : pages.length, 0, p);
-    applyCatalog({ ...catalog, pages });
+    applyCatalog({ ...base, pages });
+    selectedIdRef.current = p.id;
     setSelectedId(p.id);
   }
 
   function duplicatePage(id: string) {
-    if (!catalog) return;
-    const idx = catalog.pages.findIndex((x) => x.id === id);
+    const base = baseAtual();
+    const idx = base.pages.findIndex((x) => x.id === id);
     if (idx < 0) return;
     const copy: Page = {
-      ...catalog.pages[idx],
-      id: `${catalog.pages[idx].id}-copia-${Date.now().toString(36)}`,
-      title: catalog.pages[idx].title ? `${catalog.pages[idx].title} (cópia)` : catalog.pages[idx].title,
+      ...base.pages[idx],
+      id: `${base.pages[idx].id}-copia-${Date.now().toString(36)}`,
+      title: base.pages[idx].title ? `${base.pages[idx].title} (cópia)` : base.pages[idx].title,
     };
-    const pages = [...catalog.pages];
+    const pages = [...base.pages];
     pages.splice(idx + 1, 0, copy);
-    applyCatalog({ ...catalog, pages });
+    applyCatalog({ ...base, pages });
+    selectedIdRef.current = copy.id;
     setSelectedId(copy.id);
   }
 
   function removePage(id: string) {
-    if (!catalog || catalog.pages.length <= 1) return;
+    const base = baseAtual();
+    if (base.pages.length <= 1) return;
     if (!window.confirm('Remover esta página?')) return;
-    const pages = catalog.pages.filter((p) => p.id !== id);
-    applyCatalog({ ...catalog, pages });
-    if (selectedId === id) setSelectedId(pages[0].id);
+    const pages = base.pages.filter((p) => p.id !== id);
+    applyCatalog({ ...base, pages });
+    if ((selectedIdRef.current || selectedId) === id) {
+      selectedIdRef.current = pages[0].id;
+      setSelectedId(pages[0].id);
+    }
   }
 
   function movePage(id: string, dir: -1 | 1) {
-    if (!catalog) return;
-    const idx = catalog.pages.findIndex((p) => p.id === id);
+    const base = baseAtual();
+    const idx = base.pages.findIndex((p) => p.id === id);
     const target = idx + dir;
-    if (idx < 0 || target < 0 || target >= catalog.pages.length) return;
-    const pages = [...catalog.pages];
+    if (idx < 0 || target < 0 || target >= base.pages.length) return;
+    const pages = [...base.pages];
     [pages[idx], pages[target]] = [pages[target], pages[idx]];
-    applyCatalog({ ...catalog, pages });
+    applyCatalog({ ...base, pages });
   }
 
   const importPreview = parseImportText(importText);
@@ -300,14 +476,15 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
     applyCatalog({ ...catalog, pages: result.pages });
   }
   function dropPage(targetId: string) {
-    if (!catalog || !dragId || dragId === targetId) return;
-    const from = catalog.pages.findIndex((x) => x.id === dragId);
-    const to = catalog.pages.findIndex((x) => x.id === targetId);
+    const base = baseAtual();
+    if (!dragId || dragId === targetId) return;
+    const from = base.pages.findIndex((x) => x.id === dragId);
+    const to = base.pages.findIndex((x) => x.id === targetId);
     if (from < 0 || to < 0) return;
-    const pages = [...catalog.pages];
+    const pages = [...base.pages];
     const [moved] = pages.splice(from, 1);
     pages.splice(to, 0, moved);
-    applyCatalog({ ...catalog, pages });
+    applyCatalog({ ...base, pages });
     setDragId('');
   }
 
@@ -319,43 +496,77 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
     if (!clash) update({ slug });
   }
 
-  async function onPhoto(file: File | undefined) {
-    if (!file || !catalog || !page) return;
-    if (adjustToPage) {
-      const out = await fitImageToSize(file, {
-        w: catalog.size.w, h: catalog.size.h, mode: fitMode,
-        bg: fitBg ?? catalog.theme.bg, removeWhite,
-        zoom: page.imageZoom ?? 1, posX: page.imagePosX ?? 50, posY: page.imagePosY ?? 50,
-      });
-      // Zoom/posição foram aplicados no arquivo: zera o reenquadramento
-      // ao vivo para não aplicar duas vezes. Os sliders seguem valendo
-      // para ajustar a foto já enviada, sem reenviar.
-      updatePage({
-        image: out.dataUrl, imageW: out.w, imageH: out.h,
-        imageZoom: 1, imagePosX: 50, imagePosY: 50,
-      });
-    } else {
-      const out = await processUpload(file, 1200, { removeWhite });
-      updatePage({ image: out.dataUrl, imageW: out.w, imageH: out.h });
+  // Upload: mostra "Enviando…" e cede um quadro ao navegador antes do
+  // processamento pesado no canvas, para o clique responder na hora.
+  async function comUpload(tipo: string, fn: () => Promise<void>) {
+    setUploadBusy(tipo);
+    try {
+      await new Promise((r) => window.setTimeout(r, 30));
+      await fn();
+    } catch {
+      window.alert('Não consegui ler essa imagem. Tente outra foto (JPG ou PNG).');
+    } finally {
+      setUploadBusy('');
     }
   }
+
+  async function onPhoto(file: File | undefined) {
+    if (!file || !page) return;
+    const pageId = page.id;
+    const base = baseAtual();
+    const pagina = base.pages.find((x) => x.id === pageId) ?? page;
+    await comUpload('foto', async () => {
+      if (adjustToPage) {
+        const out = await fitImageToSize(file, {
+          w: base.size.w, h: base.size.h, mode: fitMode,
+          bg: fitBg ?? base.theme.bg, removeWhite,
+          zoom: pagina.imageZoom ?? 1, posX: pagina.imagePosX ?? 50, posY: pagina.imagePosY ?? 50,
+        });
+        // Zoom/posição foram aplicados no arquivo: zera o reenquadramento
+        // ao vivo para não aplicar duas vezes.
+        updatePageById(pageId, {
+          image: out.dataUrl, imageW: out.w, imageH: out.h,
+          imageZoom: 1, imagePosX: 50, imagePosY: 50,
+        });
+      } else {
+        const out = await processUpload(file, 1200, { removeWhite });
+        updatePageById(pageId, { image: out.dataUrl, imageW: out.w, imageH: out.h });
+      }
+    });
+  }
   async function onBgImage(file: File | undefined) {
-    if (!file || !catalog) return;
-    if (adjustToPage) {
-      const out = await fitImageToSize(file, {
-        w: catalog.size.w, h: catalog.size.h, mode: 'cortar', bg: catalog.theme.bg,
-      });
-      updateTheme({ bgImage: out.dataUrl, bgImageW: out.w, bgImageH: out.h, bgMode: 'imagem' });
-    } else {
-      const out = await processUpload(file);
-      updateTheme({ bgImage: out.dataUrl, bgImageW: out.w, bgImageH: out.h, bgMode: 'imagem' });
-    }
+    if (!file) return;
+    const base = baseAtual();
+    await comUpload('fundo', async () => {
+      if (adjustToPage) {
+        const out = await fitImageToSize(file, {
+          w: base.size.w, h: base.size.h, mode: 'cortar', bg: base.theme.bg,
+        });
+        updateTheme({ bgImage: out.dataUrl, bgImageW: out.w, bgImageH: out.h, bgMode: 'imagem' });
+      } else {
+        const out = await processUpload(file);
+        updateTheme({ bgImage: out.dataUrl, bgImageW: out.w, bgImageH: out.h, bgMode: 'imagem' });
+      }
+    });
   }
 
   async function onPopupPhoto(file: File | undefined) {
     if (!file || !page) return;
-    const out = await processUpload(file, 1000);
-    updatePage({ popupImage: out.dataUrl });
+    const pageId = page.id;
+    await comUpload('popup', async () => {
+      const out = await processUpload(file, 1000);
+      updatePageById(pageId, { popupImage: out.dataUrl });
+    });
+  }
+
+  async function onLogo(file: File | undefined) {
+    if (!file || !page) return;
+    const pageId = page.id;
+    await comUpload('logo', async () => {
+      // PNG continua PNG (transparência preservada); reduz p/ não pesar.
+      const out = await processUpload(file, 900, { removeWhite: logoRemoveWhite });
+      updatePageById(pageId, { coverLogo: out.dataUrl });
+    });
   }
 
   const pageDims = `${catalog.size.w}×${catalog.size.h}`;
@@ -421,44 +632,12 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
           <h3 className="rail-title">Páginas ({catalog.pages.length})</h3>
           <div className="thumb-rail">
             {catalog.pages.map((p, i) => (
-              <div key={p.id}
-                className={`thumb-item${page?.id === p.id ? ' selected' : ''}${dragId === p.id ? ' dragging' : ''}`}
-                draggable
-                onDragStart={(e) => { setDragId(p.id); e.dataTransfer.effectAllowed = 'move'; }}
-                onDragEnd={() => setDragId('')}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => { e.preventDefault(); dropPage(p.id); }}
-                onClick={() => setSelectedId(p.id)} role="button" tabIndex={0}
-                aria-current={page?.id === p.id ? 'true' : undefined}
-                aria-label={`Página ${i + 1}: ${p.title || TYPE_LABEL[p.type]}`}
-                title="Clique para editar · arraste para reordenar"
-                onKeyDown={(e) => { if (e.key === 'Enter') setSelectedId(p.id); }}>
-                <div className="thumb-pagina"
-                  style={{ aspectRatio: `${catalog.size.w} / ${catalog.size.h}` }}>
-                  <div className="thumb-inner" aria-hidden>
-                    <PageView catalog={catalog} page={p} pageNumber={i + 1} />
-                  </div>
-                  <span className="thumb-num">{i + 1}</span>
-                </div>
-                <div className="thumb-meta">
-                  <span className="thumb-nome">{p.title || '(sem título)'}</span>
-                  <span className="thumb-tipo">{TYPE_LABEL[p.type]}</span>
-                </div>
-                <div className="thumb-acoes">
-                  <button type="button" className="mini-btn" title="Mover para cima"
-                    aria-label={`Mover página ${i + 1} para cima`}
-                    onClick={(e) => { e.stopPropagation(); movePage(p.id, -1); }}>↑</button>
-                  <button type="button" className="mini-btn" title="Mover para baixo"
-                    aria-label={`Mover página ${i + 1} para baixo`}
-                    onClick={(e) => { e.stopPropagation(); movePage(p.id, 1); }}>↓</button>
-                  <button type="button" className="mini-btn" title="Duplicar página"
-                    aria-label={`Duplicar página ${i + 1}`}
-                    onClick={(e) => { e.stopPropagation(); duplicatePage(p.id); }}>⧉</button>
-                  <button type="button" className="mini-btn" title="Excluir página"
-                    aria-label={`Excluir página ${i + 1}`}
-                    onClick={(e) => { e.stopPropagation(); removePage(p.id); }}>✕</button>
-                </div>
-              </div>
+              <ThumbItem key={p.id} catalog={catalog} page={p} index={i}
+                selected={page?.id === p.id} dragging={dragId === p.id}
+                onSelect={(pid) => { selectedIdRef.current = pid; setSelectedId(pid); }}
+                onMove={movePage} onDuplicate={duplicatePage} onRemove={removePage}
+                onDragStart={setDragId} onDragEnd={() => setDragId('')}
+                onDrop={dropPage} />
             ))}
           </div>
           <div className="add-row">
@@ -468,9 +647,9 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
             <button type="button" className="btn btn-small" onClick={() => addPage('secao')}>+ Seção</button>
           </div>
           <p className="hint" style={{ marginTop: 10 }}>
-            Clique numa miniatura para editar; arraste para reordenar
-            (no celular, use ↑ ↓). “Item” é produto, prato ou serviço —
-            preço opcional. “Seção” é a divisória de categoria.
+            Clique numa miniatura para editar; arraste a miniatura para
+            reordenar (no celular, use ↑ ↓). “Item” é produto, prato ou
+            serviço — preço opcional. “Seção” é a divisória de categoria.
           </p>
         </section>
         )}
@@ -493,7 +672,8 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
           </div>
           <div className="canvas-mesa">
             <div className="preview-unica" style={{ width: `${zoom}%` }}>
-              <Book catalog={catalog} compact focusPageId={page?.id} />
+              <Book catalog={catalog} compact focusPageId={page?.id} editableLogo
+                onLogoMove={(pid, x, y) => updatePageById(pid, { coverLogoX: x, coverLogoY: y })} />
             </div>
           </div>
           <p className="hint canvas-hint">
@@ -571,6 +751,22 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
                     ))}
                   </div>
                   <span className="hint">Sem escolher, vale a posição natural do layout. Toque de novo para voltar ao padrão.</span>
+                </div>
+                <div className="font-size-box">
+                  <h4>Texto: fonte e tamanho</h4>
+                  <FontSizeControl label="Título" font={page.titleFont} scale={page.titleScale}
+                      themeFont={catalog.theme.font}
+                      onFont={(f) => updatePage({ titleFont: f })}
+                      onScale={(v) => updatePage({ titleScale: v })} />
+                  <FontSizeControl label="Texto / descrição" font={page.bodyFont} scale={page.bodyScale}
+                      themeFont={catalog.theme.font}
+                      onFont={(f) => updatePage({ bodyFont: f })}
+                      onScale={(v) => updatePage({ bodyScale: v })} />
+                  <span className="hint">
+                    Vale nesta página: título, descrição e textos que herdam
+                    deles (subtítulo da capa, validade, número da página).
+                    Sem escolher, vale a fonte do tema (subtela Aparência).
+                  </span>
                 </div>
                 {page.type === 'texto' && (
                   <div className="field">
@@ -658,6 +854,10 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
                           </div>
                         </div>
                       </div>
+                      <FontSizeControl label="Fonte e tamanho do texto extra" font={page.extraFont} scale={page.extraScale}
+                      themeFont={catalog.theme.font}
+                      onFont={(f) => updatePage({ extraFont: f })}
+                      onScale={(v) => updatePage({ extraScale: v })} />
                     </>
                   )}
                   <span className="hint">Bloco solto sobre a página — selo, faixa ou texto simples, num canto ou no centro.</span>
@@ -723,6 +923,32 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
                       </button>
                       <span className="hint">O cliente escolhe a variante na página; o preço exibido e a mensagem do WhatsApp acompanham.</span>
                     </div>
+                    <details className="outros-textos">
+                      <summary>Fonte e tamanho dos outros textos</summary>
+                      <div className="form-grid">
+                        <FontSizeControl label="Preço (de / por)" font={page.priceFont} scale={page.priceScale}
+                      themeFont={catalog.theme.font}
+                      onFont={(f) => updatePage({ priceFont: f })}
+                      onScale={(v) => updatePage({ priceScale: v })} />
+                        <FontSizeControl label="Etiqueta / badge" font={page.badgeFont} scale={page.badgeScale}
+                      themeFont={catalog.theme.font}
+                      onFont={(f) => updatePage({ badgeFont: f })}
+                      onScale={(v) => updatePage({ badgeScale: v })} />
+                        <FontSizeControl label="Botão de WhatsApp" font={page.ctaFont} scale={page.ctaScale}
+                      themeFont={catalog.theme.font}
+                      onFont={(f) => updatePage({ ctaFont: f })}
+                      onScale={(v) => updatePage({ ctaScale: v })} />
+                        <FontSizeControl label="Categoria" font={page.categoryFont} scale={page.categoryScale}
+                      themeFont={catalog.theme.font}
+                      onFont={(f) => updatePage({ categoryFont: f })}
+                      onScale={(v) => updatePage({ categoryScale: v })} />
+                        <FontSizeControl label="Variantes" font={page.variantFont} scale={page.variantScale}
+                      themeFont={catalog.theme.font}
+                      onFont={(f) => updatePage({ variantFont: f })}
+                      onScale={(v) => updatePage({ variantScale: v })} />
+                        <span className="hint">Sem escolher, cada um herda a fonte e o tamanho do texto/descrição desta página.</span>
+                      </div>
+                    </details>
                   </>
                 )}
                 {(page.type === 'texto' || page.type === 'produto') && (
@@ -737,6 +963,12 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
                         este botão não aparece para o cliente.
                       </span>
                     )}
+                    {page.type === 'texto' && (
+                      <FontSizeControl label="Fonte e tamanho do botão" font={page.ctaFont} scale={page.ctaScale}
+                      themeFont={catalog.theme.font}
+                      onFont={(f) => updatePage({ ctaFont: f })}
+                      onScale={(v) => updatePage({ ctaScale: v })} />
+                    )}
                   </div>
                 )}
               </div>
@@ -747,6 +979,51 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
             <div className="panel">
               <h3>Capa</h3>
               <div className="form-grid">
+                <div className="upload-box">
+                  <div className="field">
+                    <label>Logo da capa (opcional)</label>
+                    <UploadButton id="upload-logo" accept="image/*"
+                      label={page.coverLogo ? 'Trocar logo' : 'Enviar logo'}
+                      busy={uploadBusy === 'logo'} onFile={onLogo} />
+                    <span className="hint">
+                      PNG com transparência fica melhor. Depois de enviar,
+                      <b> arraste o logo direto na prévia</b> para onde quiser
+                      na capa — a posição vale igual no catálogo público.
+                    </span>
+                    {page.coverLogo && (
+                      <>
+                        <div className="slider-row">
+                          <label>Tamanho do logo <b>{Math.round(page.coverLogoSize ?? 32)}%</b></label>
+                          <input type="range" min={8} max={80} step={1}
+                            value={page.coverLogoSize ?? 32}
+                            onChange={(e) => updatePage({ coverLogoSize: Number(e.target.value) })} />
+                        </div>
+                        <div className="slider-row">
+                          <label>Posição horizontal <b>{Math.round(page.coverLogoX ?? 50)}%</b></label>
+                          <input type="range" min={0} max={100} step={1}
+                            value={page.coverLogoX ?? 50}
+                            onChange={(e) => updatePage({ coverLogoX: Number(e.target.value) })} />
+                        </div>
+                        <div className="slider-row">
+                          <label>Posição vertical <b>{Math.round(page.coverLogoY ?? 18)}%</b></label>
+                          <input type="range" min={0} max={100} step={1}
+                            value={page.coverLogoY ?? 18}
+                            onChange={(e) => updatePage({ coverLogoY: Number(e.target.value) })} />
+                        </div>
+                        <button type="button" className="btn btn-small" style={{ justifySelf: 'start' }}
+                          onClick={() => updatePage({ coverLogo: undefined })}>
+                          Remover logo
+                        </button>
+                      </>
+                    )}
+                  </div>
+                  <label className="switch-row">
+                    <span>Remover fundo branco do logo
+                      <small>Logo em fundo branco vira transparente ao enviar</small></span>
+                    <input type="checkbox" checked={logoRemoveWhite}
+                      onChange={(e) => setLogoRemoveWhite(e.target.checked)} />
+                  </label>
+                </div>
                                     <div className="field">
                       <label>Layout da capa</label>
                       <div className="choice-grid">
@@ -765,6 +1042,10 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
                         <input type="text" value={page.offerText ?? ''}
                           placeholder="Ex.: BLACK FRIDAY, OFERTA ESPECIAL, NOVA COLEÇÃO"
                           onChange={(e) => updatePage({ offerText: e.target.value })} />
+                        <FontSizeControl label="Fonte e tamanho da oferta" font={page.offerFont} scale={page.offerScale}
+                      themeFont={catalog.theme.font}
+                      onFont={(f) => updatePage({ offerFont: f })}
+                      onScale={(v) => updatePage({ offerScale: v })} />
                       </div>
                     )}
                     <div className="row-2">
@@ -887,7 +1168,11 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
                     <input type="checkbox" checked={page.popupButtonPulse ?? false}
                       onChange={(e) => updatePage({ popupButtonPulse: e.target.checked })} />
                   </label>
-                  <h4 className="panel-subtitle">Janela do pop-up</h4>
+<FontSizeControl label="Fonte e tamanho do botão" font={page.popupButtonFont} scale={page.popupButtonScale}
+                      themeFont={catalog.theme.font}
+                      onFont={(f) => updatePage({ popupButtonFont: f })}
+                      onScale={(v) => updatePage({ popupButtonScale: v })} />
+                                    <h4 className="panel-subtitle">Janela do pop-up</h4>
                   <div className="field">
                     <label>Título da janela</label>
                     <input type="text" value={page.popupTitle ?? ''}
@@ -901,10 +1186,19 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
                       onChange={(e) => updatePage({ popupText: e.target.value })} />
                     <span className="hint">Texto longo rola por dentro da janela. Fecha no X, clicando fora ou com Esc.</span>
                   </div>
+                  <FontSizeControl label="Fonte e tamanho do título da janela" font={page.popupTitleFont} scale={page.popupTitleScale}
+                      themeFont={catalog.theme.font}
+                      onFont={(f) => updatePage({ popupTitleFont: f })}
+                      onScale={(v) => updatePage({ popupTitleScale: v })} />
+                  <FontSizeControl label="Fonte e tamanho do texto da janela" font={page.popupBodyFont} scale={page.popupBodyScale}
+                      themeFont={catalog.theme.font}
+                      onFont={(f) => updatePage({ popupBodyFont: f })}
+                      onScale={(v) => updatePage({ popupBodyScale: v })} />
                   <div className="field">
                     <label>Imagem da janela (opcional)</label>
-                    <input type="file" accept="image/*"
-                      onChange={(e) => onPopupPhoto(e.target.files?.[0])} />
+                    <UploadButton id="upload-popup" accept="image/*"
+                      label={page.popupImage ? 'Trocar imagem' : 'Enviar imagem'}
+                      busy={uploadBusy === 'popup'} onFile={onPopupPhoto} />
                     <span className="hint">Foto do passo a passo, do produto de perto, tabela de medidas…</span>
                     {page.popupImage && (
                       <button type="button" className="btn btn-small" style={{ justifySelf: 'start' }}
@@ -1001,6 +1295,12 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
                     <span className="hint">Vazio = sem botão. A cor acompanha a do botão “Saiba mais”.</span>
                   </div>
                   {page.popupCtaText?.trim() && (
+                    <FontSizeControl label="Fonte e tamanho do botão de ação" font={page.popupCtaFont} scale={page.popupCtaScale}
+                      themeFont={catalog.theme.font}
+                      onFont={(f) => updatePage({ popupCtaFont: f })}
+                      onScale={(v) => updatePage({ popupCtaScale: v })} />
+                  )}
+                  {page.popupCtaText?.trim() && (
                     <div className="row-2">
                       <div className="field">
                         <label>Para onde o botão leva</label>
@@ -1051,8 +1351,9 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
                 <div className="upload-box">
                   <div className="field">
                     <label>Foto {page.type === 'capa' ? '(logo ou imagem da capa)' : page.type === 'texto' ? '(imagem da contracapa, opcional)' : ''}</label>
-                    <input type="file" accept="image/*"
-                      onChange={(e) => onPhoto(e.target.files?.[0])} />
+                    <UploadButton id="upload-foto" accept="image/*"
+                      label={page.image ? 'Trocar foto' : 'Enviar foto'}
+                      busy={uploadBusy === 'foto'} onFile={onPhoto} />
                     <span className="dims-line">
                       {photoDims
                         ? <>Foto: <b>{photoDims}</b> · Página: <b>{pageDims}</b></>
@@ -1258,8 +1559,8 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
               </div>
               <div className="field">
                 <label>Ou suba um arquivo .csv</label>
-                <input type="file" accept=".csv,text/csv,text/plain"
-                  onChange={(e) => onImportFile(e.target.files?.[0])} />
+                <UploadButton id="upload-csv" accept=".csv,text/csv,text/plain"
+                  label="Escolher arquivo .csv" onFile={onImportFile} />
               </div>
               {importText.trim() && (
                 <p className="hint">
@@ -1362,8 +1663,9 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
               {catalog.theme.bgMode === 'imagem' && (
                 <div className="field">
                   <label>Imagem de fundo</label>
-                  <input type="file" accept="image/*"
-                    onChange={(e) => onBgImage(e.target.files?.[0])} />
+                  <UploadButton id="upload-fundo" accept="image/*"
+                    label={catalog.theme.bgImage ? 'Trocar imagem de fundo' : 'Enviar imagem de fundo'}
+                    busy={uploadBusy === 'fundo'} onFile={onBgImage} />
                   <span className="dims-line">
                     {bgDims
                       ? <>Fundo: <b>{bgDims}</b> · Página: <b>{pageDims}</b> — imagem aplicada ✓</>
@@ -1419,11 +1721,23 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
                       onChange={(e) => updateTheme({ text: e.target.value })} />
                     <span>{catalog.theme.text}</span>
                   </div></div>
-                <div className="field"><label>Fonte</label>
-                  <select value={catalog.theme.font}
-                    onChange={(e) => updateTheme({ font: e.target.value as Catalog['theme']['font'] })}>
-                    {FONT_OPTIONS.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-                  </select></div>
+                <div className="field"><label>Fonte do tema (padrão dos textos)</label>
+                  <div className="font-row">
+                    <select value={catalog.theme.font}
+                      style={{ fontFamily: FONT_STACKS[catalog.theme.font] }}
+                      aria-label="Fonte do tema"
+                      onChange={(e) => updateTheme({ font: e.target.value as Catalog['theme']['font'] })}>
+                      {FONT_OPTIONS.map((f) => (
+                        <option key={f.id} value={f.id} style={{ fontFamily: FONT_STACKS[f.id] }}>
+                          {f.name}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="font-amostra"
+                      style={{ fontFamily: FONT_STACKS[catalog.theme.font] }} aria-hidden>Aa</span>
+                  </div>
+                  <span className="hint">Cada página pode trocar fonte e tamanho dos próprios textos em Páginas → “Texto: fonte e tamanho”.</span>
+                </div>
                 <div className="field"><label>Cor do preço</label>
                   <div className="color-row">
                     <input type="color" value={catalog.theme.priceColor ?? '#b3261e'}

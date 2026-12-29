@@ -11,7 +11,14 @@ export type PopupBackdrop = 'escuro' | 'desfoque' | 'claro' | 'nenhum';
 
 export interface Variant { id: string; name: string; price?: string; }
 export type BgMode = 'cor' | 'gradiente' | 'imagem';
-export type FontKind = 'serif' | 'serif-moderna' | 'sans' | 'forte' | 'display' | 'manuscrita' | 'mono';
+export type FontKind =
+  | 'serif' | 'serif-moderna' | 'sans' | 'forte' | 'display' | 'manuscrita' | 'mono'
+  | 'arial' | 'verdana' | 'tahoma' | 'trebuchet' | 'century-gothic' | 'franklin'
+  | 'gill-sans' | 'optima' | 'times' | 'garamond' | 'baskerville' | 'didot'
+  | 'cambria' | 'rockwell' | 'copperplate' | 'impact' | 'comic' | 'brush'
+  | 'lucida-hand' | 'papyrus' | 'courier' | 'candara' | 'corbel';
+/** Fonte de um texto específico; ausente/'tema' = fonte do tema do catálogo. */
+export type TextFont = FontKind | 'tema';
 export type SoundStyle = 'papel' | 'papel-suave' | 'cartolina' | 'vento' | 'clique' | 'sino' | 'nenhum';
 export type PageLayout = 'padrao' | 'foto-total' | 'dividido' | 'centralizado' | 'informativo';
 export type TextPosition = 'topo' | 'centro' | 'baixo';
@@ -186,6 +193,25 @@ export interface Page {
   variants?: Variant[];
   soldOut?: boolean;
   category?: string;
+  // Logo livre da capa (posição do centro em % da página; tamanho = largura %)
+  coverLogo?: string;
+  coverLogoX?: number; // 0–100, padrão 50
+  coverLogoY?: number; // 0–100, padrão 18
+  coverLogoSize?: number; // 8–80 (% da largura), padrão 32
+  // Fonte e tamanho por texto (escala em %; ausente = padrão do tema/layout)
+  titleFont?: TextFont; titleScale?: number;
+  bodyFont?: TextFont; bodyScale?: number;
+  offerFont?: TextFont; offerScale?: number;
+  priceFont?: TextFont; priceScale?: number;
+  badgeFont?: TextFont; badgeScale?: number;
+  ctaFont?: TextFont; ctaScale?: number;
+  categoryFont?: TextFont; categoryScale?: number;
+  variantFont?: TextFont; variantScale?: number;
+  extraFont?: TextFont; extraScale?: number;
+  popupButtonFont?: TextFont; popupButtonScale?: number;
+  popupTitleFont?: TextFont; popupTitleScale?: number;
+  popupBodyFont?: TextFont; popupBodyScale?: number;
+  popupCtaFont?: TextFont; popupCtaScale?: number;
 }
 
 export interface Catalog {
@@ -273,14 +299,60 @@ export const FONT_STACKS: Record<FontKind, string> = {
   display: '"Playfair Display", Georgia, "Times New Roman", serif',
   manuscrita: '"Segoe Script", "Brush Script MT", "Apple Chancery", cursive',
   mono: '"Cascadia Mono", Consolas, "Courier New", monospace',
+  arial: 'Arial, Helvetica, sans-serif',
+  verdana: 'Verdana, Geneva, Tahoma, sans-serif',
+  tahoma: 'Tahoma, Verdana, Geneva, sans-serif',
+  trebuchet: '"Trebuchet MS", "Segoe UI", Arial, sans-serif',
+  'century-gothic': '"Century Gothic", Futura, "Trebuchet MS", sans-serif',
+  franklin: '"Franklin Gothic Medium", "Arial Narrow", Arial, sans-serif',
+  'gill-sans': '"Gill Sans MT", "Gill Sans", Calibri, sans-serif',
+  optima: 'Optima, Candara, "Segoe UI", sans-serif',
+  times: '"Times New Roman", Times, serif',
+  garamond: 'Garamond, "EB Garamond", "Times New Roman", serif',
+  baskerville: '"Baskerville Old Face", Baskerville, "Palatino Linotype", serif',
+  didot: 'Didot, "Bodoni MT", "Playfair Display", Georgia, serif',
+  cambria: 'Cambria, Georgia, "Times New Roman", serif',
+  rockwell: 'Rockwell, "Courier Bold", Georgia, serif',
+  copperplate: 'Copperplate, "Copperplate Gothic Light", Georgia, serif',
+  impact: 'Impact, "Arial Black", sans-serif',
+  comic: '"Comic Sans MS", "Comic Sans", cursive',
+  brush: '"Brush Script MT", "Segoe Script", cursive',
+  'lucida-hand': '"Lucida Handwriting", "Apple Chancery", cursive',
+  papyrus: 'Papyrus, "Palatino Linotype", fantasy',
+  courier: '"Courier New", Courier, monospace',
+  candara: 'Candara, Optima, "Segoe UI", sans-serif',
+  corbel: 'Corbel, "Segoe UI", Arial, sans-serif',
 };
 
 export const FONT_OPTIONS: { id: FontKind; name: string }[] = [
-  { id: 'serif', name: 'Serifada clássica' },
-  { id: 'serif-moderna', name: 'Serifada moderna' },
-  { id: 'sans', name: 'Sem serifa limpa' },
-  { id: 'forte', name: 'Sem serifa forte' },
+  { id: 'serif', name: 'Georgia · serifada clássica' },
+  { id: 'serif-moderna', name: 'Palatino · serifada moderna' },
+  { id: 'sans', name: 'Segoe UI · sem serifa limpa' },
+  { id: 'forte', name: 'Arial Black · sem serifa forte' },
   { id: 'display', name: 'Display elegante' },
-  { id: 'manuscrita', name: 'Manuscrita elegante' },
-  { id: 'mono', name: 'Mono (máquina de escrever)' },
+  { id: 'manuscrita', name: 'Segoe Script · manuscrita' },
+  { id: 'mono', name: 'Cascadia Mono · máquina' },
+  { id: 'arial', name: 'Arial' },
+  { id: 'verdana', name: 'Verdana' },
+  { id: 'tahoma', name: 'Tahoma' },
+  { id: 'trebuchet', name: 'Trebuchet MS' },
+  { id: 'century-gothic', name: 'Century Gothic' },
+  { id: 'franklin', name: 'Franklin Gothic' },
+  { id: 'gill-sans', name: 'Gill Sans' },
+  { id: 'optima', name: 'Optima' },
+  { id: 'times', name: 'Times New Roman' },
+  { id: 'garamond', name: 'Garamond' },
+  { id: 'baskerville', name: 'Baskerville' },
+  { id: 'didot', name: 'Didot / Bodoni' },
+  { id: 'cambria', name: 'Cambria' },
+  { id: 'rockwell', name: 'Rockwell' },
+  { id: 'copperplate', name: 'Copperplate' },
+  { id: 'impact', name: 'Impact' },
+  { id: 'comic', name: 'Comic Sans' },
+  { id: 'brush', name: 'Brush Script' },
+  { id: 'lucida-hand', name: 'Lucida Handwriting' },
+  { id: 'papyrus', name: 'Papyrus' },
+  { id: 'courier', name: 'Courier New' },
+  { id: 'candara', name: 'Candara' },
+  { id: 'corbel', name: 'Corbel' },
 ];

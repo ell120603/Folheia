@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Catalog, FONT_STACKS, Page, resolveEffects, whatsappNumero } from '@/lib/types';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Catalog, FONT_STACKS, Page, TextFont, resolveEffects, whatsappNumero } from '@/lib/types';
 import { playPageSound } from '@/lib/sound';
 
 interface BookProps {
@@ -9,11 +9,24 @@ interface BookProps {
   compact?: boolean;
   forceSingle?: boolean; // prévia celular no editor
   focusPageId?: string; // editor: canvas acompanha a página selecionada
+  editableLogo?: boolean; // editor: logo da capa arrastável na prévia
+  onLogoMove?: (pageId: string, x: number, y: number) => void;
   onWhatsapp?: (page?: Page) => void;
   onPopup?: (page: Page) => void;
 }
 
 const FLIP_MS = { lenta: 1500, normal: 1100, rapida: 650 } as const;
+
+/** Fonte de um texto: escolha da página ou, sem escolha, a do tema. */
+function fontStack(catalog: Catalog, font?: TextFont): string {
+  return font && font !== 'tema'
+    ? FONT_STACKS[font] ?? FONT_STACKS[catalog.theme.font]
+    : FONT_STACKS[catalog.theme.font] ?? FONT_STACKS.serif;
+}
+/** Escala de tamanho em % (70–170) virando multiplicador CSS. */
+function escala(v?: number): number {
+  return Math.min(170, Math.max(70, v ?? 100)) / 100;
+}
 
 /**
  * Reenquadramento ao vivo da foto (zoom/posição gravados na página):
@@ -83,9 +96,13 @@ function ExtraText({ catalog, page }: { catalog: Catalog; page: Page }) {
       + 0.7152 * parseInt(m.slice(2, 4), 16)
       + 0.0722 * parseInt(m.slice(4, 6), 16)) / 255
     : 1;
-  const style: React.CSSProperties = estilo === 'simples'
-    ? { color: cor }
-    : { background: cor, color: lum > 0.55 ? '#14100a' : '#fff' };
+  const style: React.CSSProperties = {
+    ...(estilo === 'simples'
+      ? { color: cor }
+      : { background: cor, color: lum > 0.55 ? '#14100a' : '#fff' }),
+    fontFamily: fontStack(catalog, page.extraFont),
+    ['--extra-scale' as string]: escala(page.extraScale),
+  } as React.CSSProperties;
   return (
     <span className={`pg-extra extra-${estilo} extra-pos-${pos}`} style={style} aria-hidden>
       {text}
@@ -116,25 +133,57 @@ function Sparkles() {
   );
 }
 
-export function PageView({ catalog, page, pageNumber, onWhatsapp, onOpenPopup }: {
+function PageViewBase({ catalog, page, pageNumber, onWhatsapp, onOpenPopup,
+  thumbnail = false, editableLogo = false, onLogoMove }: {
   catalog: Catalog; page: Page | null; pageNumber: number;
   onWhatsapp?: (page?: Page) => void; onOpenPopup?: (page: Page) => void;
+  /** Miniatura do editor: sem animações/partículas/botões, só o visual. */
+  thumbnail?: boolean;
+  editableLogo?: boolean;
+  onLogoMove?: (pageId: string, x: number, y: number) => void;
 }) {
   const [variantIdx, setVariantIdx] = useState(0);
   useEffect(() => { setVariantIdx(0); }, [page?.id]);
+  // Logo arrastável: posição local durante o arrasto (sem re-render do
+  // editor a cada movimento); só grava ao soltar.
+  const [logoDrag, setLogoDrag] = useState<{ x: number; y: number } | null>(null);
+  const logoOffset = useRef({ dx: 0, dy: 0 });
+  useEffect(() => {
+    if (logoDrag && page
+      && Math.abs((page.coverLogoX ?? 50) - logoDrag.x) < 0.6
+      && Math.abs((page.coverLogoY ?? 18) - logoDrag.y) < 0.6) {
+      setLogoDrag(null);
+    }
+  }, [page, logoDrag]);
   const t = catalog.theme;
   const fx = resolveEffects(catalog.effects);
   const style = {
     background: t.pageBg,
     color: t.text,
-    fontFamily: FONT_STACKS[t.font] ?? FONT_STACKS.serif,
+    fontFamily: fontStack(catalog, page?.bodyFont),
     ['--accent' as string]: t.accent,
+    ['--fonte-titulo' as string]: fontStack(catalog, page?.titleFont),
+    ['--fonte-corpo' as string]: fontStack(catalog, page?.bodyFont),
+    ['--escala-titulo' as string]: escala(page?.titleScale),
+    ['--escala-corpo' as string]: escala(page?.bodyScale),
+    ['--fonte-oferta' as string]: fontStack(catalog, page?.offerFont ?? page?.titleFont),
+    ['--escala-oferta' as string]: escala(page?.offerScale ?? page?.titleScale),
+    ['--fonte-preco' as string]: fontStack(catalog, page?.priceFont ?? page?.bodyFont),
+    ['--escala-preco' as string]: escala(page?.priceScale ?? page?.bodyScale),
+    ['--fonte-badge' as string]: fontStack(catalog, page?.badgeFont ?? page?.bodyFont),
+    ['--escala-badge' as string]: escala(page?.badgeScale ?? page?.bodyScale),
+    ['--fonte-cta' as string]: fontStack(catalog, page?.ctaFont ?? page?.bodyFont),
+    ['--escala-cta' as string]: escala(page?.ctaScale ?? page?.bodyScale),
+    ['--fonte-categoria' as string]: fontStack(catalog, page?.categoryFont ?? page?.bodyFont),
+    ['--escala-categoria' as string]: escala(page?.categoryScale ?? page?.bodyScale),
+    ['--fonte-variante' as string]: fontStack(catalog, page?.variantFont ?? page?.bodyFont),
+    ['--escala-variante' as string]: escala(page?.variantScale ?? page?.bodyScale),
   } as React.CSSProperties;
 
   if (!page) return <div className="pg pg-blank" style={style} />;
 
   const wa = whatsappNumero(catalog);
-  const makeCta = (label?: string, message?: string) => (label ? (
+  const makeCta = (label?: string, message?: string) => (label && !thumbnail ? (
     wa ? (
       <a className="pg-cta"
         href={`https://wa.me/${wa}${message ? `?text=${encodeURIComponent(message)}` : ''}`}
@@ -147,7 +196,7 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp, onOpenPopup }:
   const cta = makeCta(page.ctaLabel);
 
   // Botão "Saiba mais" personalizável (posição/cor/tamanho/ícone/pulso)
-  const popupBtn = page.popupEnabled ? (() => {
+  const popupBtn = page.popupEnabled && !thumbnail ? (() => {
     const bg = page.popupButtonColor ?? t.accent;
     const m = bg.replace('#', '');
     const lum = m.length >= 6
@@ -161,9 +210,13 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp, onOpenPopup }:
     return (
       <button type="button"
         className={`popup-btn popup-btn-${styleBtn} popup-pos-${page.popupButtonPosition ?? 'baixo-centro'} popup-btn-tam-${page.popupButtonSize ?? 'm'}${page.popupButtonPulse ? ' popup-pulso' : ''}`}
-        style={styleBtn === 'texto'
-          ? { color: page.popupButtonTextColor ?? page.popupButtonColor ?? t.accent }
-          : { background: bg, color: page.popupButtonTextColor ?? (lum > 0.55 ? '#14100a' : '#fff') }}
+        style={{
+          ...(styleBtn === 'texto'
+            ? { color: page.popupButtonTextColor ?? page.popupButtonColor ?? t.accent }
+            : { background: bg, color: page.popupButtonTextColor ?? (lum > 0.55 ? '#14100a' : '#fff') }),
+          fontFamily: fontStack(catalog, page.popupButtonFont ?? page.bodyFont),
+          ['--popup-btn-scale' as string]: escala(page.popupButtonScale ?? page.bodyScale),
+        } as React.CSSProperties}
         onClick={(e) => { e.stopPropagation(); onOpenPopup?.(page); }}
         aria-haspopup="dialog">
         {iconChar && <span className="popup-btn-icone" aria-hidden>{iconChar}</span>}
@@ -172,10 +225,10 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp, onOpenPopup }:
     );
   })() : null;
 
-  const shine = fx.shine && (
+  const shine = !thumbnail && fx.shine && (
     <div className={`capa-brilho brilho-${fx.shineSpeed}`} aria-hidden />
   );
-  const overlays = (
+  const overlays = thumbnail ? null : (
     <>
       {fx.vignette && <div className="pg-vinheta" aria-hidden />}
       {fx.paperTexture && <div className="pg-textura" aria-hidden />}
@@ -186,12 +239,51 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp, onOpenPopup }:
   const extra = <ExtraText catalog={catalog} page={page} />;
   const posClass = page.textPosition ? ` texto-${page.textPosition}` : '';
 
+  // Logo livre da capa: posição do centro em % da página. No público e na
+  // miniatura não captura clique (folhear continua); no editor arrasta.
+  const logoPos = logoDrag ?? { x: page.coverLogoX ?? 50, y: page.coverLogoY ?? 18 };
+  const logoEl = page.type === 'capa' && page.coverLogo ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img className={`capa-logo${editableLogo && !thumbnail ? ' capa-logo-editavel' : ''}`}
+      src={page.coverLogo} alt="" draggable={false} loading="lazy" decoding="async"
+      style={{
+        left: `${logoPos.x}%`, top: `${logoPos.y}%`,
+        width: `${Math.min(80, Math.max(8, page.coverLogoSize ?? 32))}%`,
+      }}
+      onPointerDown={editableLogo && !thumbnail ? (e) => {
+        e.stopPropagation();
+        const pai = e.currentTarget.parentElement?.getBoundingClientRect();
+        if (!pai) return;
+        logoOffset.current = {
+          dx: ((e.clientX - pai.left) / pai.width) * 100 - logoPos.x,
+          dy: ((e.clientY - pai.top) / pai.height) * 100 - logoPos.y,
+        };
+        e.currentTarget.setPointerCapture(e.pointerId);
+        setLogoDrag(logoPos);
+      } : undefined}
+      onPointerMove={editableLogo && !thumbnail ? (e) => {
+        if (!logoDrag) return;
+        e.stopPropagation();
+        const pai = e.currentTarget.parentElement?.getBoundingClientRect();
+        if (!pai) return;
+        setLogoDrag({
+          x: Math.min(100, Math.max(0, ((e.clientX - pai.left) / pai.width) * 100 - logoOffset.current.dx)),
+          y: Math.min(100, Math.max(0, ((e.clientY - pai.top) / pai.height) * 100 - logoOffset.current.dy)),
+        });
+      } : undefined}
+      onPointerUp={editableLogo && !thumbnail ? (e) => {
+        e.stopPropagation();
+        if (logoDrag) onLogoMove?.(page.id, Math.round(logoDrag.x * 10) / 10, Math.round(logoDrag.y * 10) / 10);
+      } : undefined}
+      onClick={(e) => e.stopPropagation()} />
+  ) : null;
+
   if (page.type === 'capa') {
     const layout = page.coverLayout ?? 'classica';
     const titleStyle: React.CSSProperties = page.titleColor ? { color: page.titleColor } : {};
-    const titleClass = `capa-titulo capa-titulo-${page.titleSize ?? 'm'} titulo-anim-${fx.titleAnimation}`;
+    const titleClass = `capa-titulo capa-titulo-${page.titleSize ?? 'm'} titulo-anim-${thumbnail ? 'nenhum' : fx.titleAnimation}`;
     const rodape = catalog.subtitle && <p className="capa-rodape">{catalog.subtitle}</p>;
-    const sparkles = fx.sparkles && <Sparkles />;
+    const sparkles = !thumbnail && fx.sparkles && <Sparkles />;
 
     if (layout === 'minimalista') {
       return (
@@ -200,6 +292,7 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp, onOpenPopup }:
           <h2 className={titleClass} style={titleStyle}>{page.title}</h2>
           {page.description && <p className="capa-sub">{page.description}</p>}
           {rodape}
+          {logoEl}
           {popupBtn}
           {extra}
         </div>
@@ -211,7 +304,7 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp, onOpenPopup }:
         <div className={`pg pg-capa capa-foto-total${posClass}`} style={{ ...style, background: themeBackground(catalog), color: textOnTheme(catalog) }}>
           {page.image && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img className="capa-foto-fundo" src={page.image} alt="" style={frameStyle(page)} />
+            <img className="capa-foto-fundo" src={page.image} alt="" loading="lazy" decoding="async" style={frameStyle(page)} />
           )}
           <div className="capa-veu" aria-hidden />
           {shine}{sparkles}{overlays}
@@ -220,6 +313,7 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp, onOpenPopup }:
             {page.description && <p className="capa-sub">{page.description}</p>}
           </div>
           {rodape}
+          {logoEl}
           {popupBtn}
           {extra}
         </div>
@@ -233,7 +327,7 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp, onOpenPopup }:
         {fotoToda && (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="capa-foto-fundo" src={page.image} alt="" style={frameStyle(page)} />
+            <img className="capa-foto-fundo" src={page.image} alt="" loading="lazy" decoding="async" style={frameStyle(page)} />
             <div className="capa-veu capa-veu-suave" aria-hidden />
           </>
         )}
@@ -244,11 +338,12 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp, onOpenPopup }:
         )}
         {page.image && !fotoToda && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img className="capa-img" src={page.image} alt="" style={frameStyle(page)} />
+          <img className="capa-img" src={page.image} alt="" loading="lazy" decoding="async" style={frameStyle(page)} />
         )}
         <h2 className={titleClass} style={titleStyle}>{page.title}</h2>
         {page.description && <p className="capa-sub">{page.description}</p>}
         {rodape}
+        {logoEl}
         {popupBtn}
         {extra}
       </div>
@@ -265,18 +360,18 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp, onOpenPopup }:
         {fotoToda && (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="capa-foto-fundo" src={page.image} alt="" style={frameStyle(page)} />
+            <img className="capa-foto-fundo" src={page.image} alt="" loading="lazy" decoding="async" style={frameStyle(page)} />
             <div className="capa-veu capa-veu-suave" aria-hidden />
           </>
         )}
         {shine}
-        {fx.sparkles && <Sparkles />}
+        {!thumbnail && fx.sparkles && <Sparkles />}
         {overlays}
         {fx.pageFrame && <div className="pg-moldura" aria-hidden />}
         {layout === 'foto-topo' && page.image && (
           <div className="texto-foto-topo">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={page.image} alt="" style={{
+            <img src={page.image} alt="" loading="lazy" decoding="async" style={{
               objectFit: page.imageMode === 'cover' ? 'cover' : 'contain',
               ...frameStyle(page),
             }} />
@@ -285,7 +380,7 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp, onOpenPopup }:
         <div className="texto-conteudo">
           {page.image && !fotoToda && layout !== 'foto-topo' && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img className="capa-img" src={page.image} alt="" style={frameStyle(page)} />
+            <img className="capa-img" src={page.image} alt="" loading="lazy" decoding="async" style={frameStyle(page)} />
           )}
           <h2>{page.title}</h2>
           {page.description && <CorpoTexto page={page} />}
@@ -305,12 +400,12 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp, onOpenPopup }:
         {page.image && (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="capa-foto-fundo" src={page.image} alt="" style={frameStyle(page)} />
+            <img className="capa-foto-fundo" src={page.image} alt="" loading="lazy" decoding="async" style={frameStyle(page)} />
             <div className="capa-veu capa-veu-suave" aria-hidden />
           </>
         )}
         {shine}
-        {fx.sparkles && <Sparkles />}
+        {!thumbnail && fx.sparkles && <Sparkles />}
         {overlays}
         <div className="secao-conteudo">
           <span className="secao-rotulo">Categoria</span>
@@ -375,8 +470,8 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp, onOpenPopup }:
     <div className="pg-foto" style={{ background: fotoTotal ? undefined : themeBackground(catalog) }}>
       {page.image ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={page.image} alt={page.title}
-          className={`${fx.zoom && !(page.imageZoom && page.imageZoom > 1) ? 'com-zoom' : ''}${page.soldOut ? ' foto-esgotada' : ''}`}
+        <img src={page.image} alt={page.title} loading="lazy" decoding="async"
+          className={`${!thumbnail && fx.zoom && !(page.imageZoom && page.imageZoom > 1) ? 'com-zoom' : ''}${page.soldOut ? ' foto-esgotada' : ''}`}
           style={{
             objectFit: fotoTotal || page.imageMode === 'cover' ? 'cover' : 'contain',
             ...frameStyle(page),
@@ -407,7 +502,22 @@ export function PageView({ catalog, page, pageNumber, onWhatsapp, onOpenPopup }:
   );
 }
 
-export default function Book({ catalog, compact = false, forceSingle = false, focusPageId, onWhatsapp, onPopup }: BookProps) {
+/** Página memoizada: digitar numa página não re-renderiza as outras
+ * (miniaturas e folhas vizinhas). Compara só o que a página usa. */
+export const PageView = memo(PageViewBase, (a, b) =>
+  a.page === b.page
+  && a.pageNumber === b.pageNumber
+  && a.thumbnail === b.thumbnail
+  && a.editableLogo === b.editableLogo
+  && a.catalog.theme === b.catalog.theme
+  && a.catalog.effects === b.catalog.effects
+  && a.catalog.subtitle === b.catalog.subtitle
+  && a.catalog.promoNote === b.catalog.promoNote
+  && a.catalog.whatsapp === b.catalog.whatsapp
+  && a.catalog.whatsappEnabled === b.catalog.whatsappEnabled);
+
+export default function Book({ catalog, compact = false, forceSingle = false, focusPageId,
+  editableLogo = false, onLogoMove, onWhatsapp, onPopup }: BookProps) {
   const pages = catalog.pages;
   const fx = resolveEffects(catalog.effects);
   const flipMs = FLIP_MS[fx.flipSpeed];
@@ -586,7 +696,7 @@ export default function Book({ catalog, compact = false, forceSingle = false, fo
         <div
           className={`book-single flip-${fx.flipStyle} dir-${dir > 0 ? 'next' : 'prev'} sombra-${fx.bookShadow}`}
           key={single} onClick={next}>
-          <PageView catalog={catalog} page={pages[single] ?? null} pageNumber={single + 1} onWhatsapp={onWhatsapp} onOpenPopup={openPopup} />
+          <PageView catalog={catalog} page={pages[single] ?? null} pageNumber={single + 1} onWhatsapp={onWhatsapp} onOpenPopup={openPopup} editableLogo={editableLogo} onLogoMove={onLogoMove} />
         </div>
       ) : (
         <div className={`book sombra-${fx.bookShadow}${flipped === 0 ? ' fechado' : flipped === leaves.length ? ' fim' : ' aberto'}`}>
@@ -595,11 +705,17 @@ export default function Book({ catalog, compact = false, forceSingle = false, fo
               className={`leaf${i < flipped ? ' flipped' : ''}${busy && (i === flipped - 1 || i === flipped) ? ' flipping' : ''}`}
               style={{ zIndex: i < flipped ? i : leaves.length - i }}
               onClick={() => (i < flipped ? prev() : next())}>
+              {/* Só as folhas perto da atual renderizam o conteúdo: livro
+                  grande não mantém todas as páginas (com animações) vivas. */}
               <div className={`face front${fx.shadow ? ' com-sombra' : ''}`}>
-                <PageView catalog={catalog} page={leaf.front} pageNumber={i * 2 + 1} onWhatsapp={onWhatsapp} onOpenPopup={openPopup} />
+                {Math.abs(i - flipped) <= 1 && (
+                  <PageView catalog={catalog} page={leaf.front} pageNumber={i * 2 + 1} onWhatsapp={onWhatsapp} onOpenPopup={openPopup} editableLogo={editableLogo} onLogoMove={onLogoMove} />
+                )}
               </div>
               <div className={`face back${fx.shadow ? ' com-sombra' : ''}`}>
-                <PageView catalog={catalog} page={leaf.back} pageNumber={i * 2 + 2} onWhatsapp={onWhatsapp} onOpenPopup={openPopup} />
+                {Math.abs(i - flipped) <= 1 && (
+                  <PageView catalog={catalog} page={leaf.back} pageNumber={i * 2 + 2} onWhatsapp={onWhatsapp} onOpenPopup={openPopup} editableLogo={editableLogo} onLogoMove={onLogoMove} />
+                )}
               </div>
             </div>
           ))}
@@ -701,7 +817,13 @@ export default function Book({ catalog, compact = false, forceSingle = false, fo
             style={{
               background: fundoJanela,
               color: popupPage.popupTextColor ?? catalog.theme.text,
-              fontFamily: FONT_STACKS[catalog.theme.font] ?? FONT_STACKS.serif,
+              fontFamily: fontStack(catalog, popupPage.popupBodyFont ?? popupPage.bodyFont),
+              ['--fonte-popup-titulo' as string]: fontStack(catalog, popupPage.popupTitleFont ?? popupPage.titleFont),
+              ['--escala-popup-titulo' as string]: escala(popupPage.popupTitleScale ?? popupPage.titleScale),
+              ['--fonte-popup-corpo' as string]: fontStack(catalog, popupPage.popupBodyFont ?? popupPage.bodyFont),
+              ['--escala-popup-corpo' as string]: escala(popupPage.popupBodyScale ?? popupPage.bodyScale),
+              ['--fonte-popup-cta' as string]: fontStack(catalog, popupPage.popupCtaFont ?? popupPage.ctaFont ?? popupPage.bodyFont),
+              ['--escala-popup-cta' as string]: escala(popupPage.popupCtaScale ?? popupPage.ctaScale ?? popupPage.bodyScale),
               ...(imgPos === 'fundo' ? {
                 backgroundImage: `url(${popupPage.popupImage})`,
                 backgroundSize: 'cover', backgroundPosition: 'center',
