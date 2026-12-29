@@ -96,30 +96,34 @@ interface ThumbProps {
   onMove: (id: string, dir: -1 | 1) => void;
   onDuplicate: (id: string) => void;
   onRemove: (id: string) => void;
-  onDragStart: (id: string) => void;
-  onDragEnd: () => void;
-  onDrop: (id: string) => void;
+  dropMark: '' | 'before' | 'after';
+  onThumbPointerDown: (e: React.PointerEvent, id: string, index: number) => void;
+  onThumbPointerMove: (e: React.PointerEvent) => void;
+  onThumbPointerUp: (e: React.PointerEvent) => void;
 }
 
 /** Miniatura leve e memoizada: digitar numa página não re-renderiza as outras. */
 const ThumbItem = memo(function ThumbItem({
   catalog, page: p, index: i, selected, dragging,
-  onSelect, onMove, onDuplicate, onRemove, onDragStart, onDragEnd, onDrop,
+  onSelect, onMove, onDuplicate, onRemove, dropMark,
+  onThumbPointerDown, onThumbPointerMove, onThumbPointerUp,
 }: ThumbProps) {
   return (
     <div
-      className={`thumb-item${selected ? ' selected' : ''}${dragging ? ' dragging' : ''}`}
+      data-thumb-id={p.id}
+      className={`thumb-item${selected ? ' selected' : ''}${dragging ? ' dragging' : ''}${dropMark ? ` drop-${dropMark}` : ''}`}
       onClick={() => onSelect(p.id)} role="button" tabIndex={0}
       aria-current={selected ? 'true' : undefined}
       aria-label={`Página ${i + 1}: ${p.title || TYPE_LABEL[p.type]}`}
-      title="Clique para editar · arraste a miniatura para reordenar"
+      title="Clique para editar · arraste a miniatura para reordenar (no celular, segure e arraste)"
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(p.id); } }}>
-      <div className="thumb-pagina" draggable
+      <div className="thumb-pagina"
         style={{ aspectRatio: `${catalog.size.w} / ${catalog.size.h}` }}
-        onDragStart={(e) => { onDragStart(p.id); e.dataTransfer.effectAllowed = 'move'; }}
-        onDragEnd={onDragEnd}
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => { e.preventDefault(); onDrop(p.id); }}>
+        onPointerDown={(e) => onThumbPointerDown(e, p.id, i)}
+        onPointerMove={onThumbPointerMove}
+        onPointerUp={onThumbPointerUp}
+        onPointerCancel={onThumbPointerUp}
+        onContextMenu={(e) => e.preventDefault()}>
         <div className="thumb-inner" aria-hidden>
           <PageView catalog={catalog} page={p} pageNumber={i + 1} thumbnail />
         </div>
@@ -130,16 +134,16 @@ const ThumbItem = memo(function ThumbItem({
         <span className="thumb-tipo">{TYPE_LABEL[p.type]}</span>
       </div>
       <div className="thumb-acoes">
-        <button type="button" className="mini-btn" title="Mover para cima" draggable={false}
+        <button type="button" className="mini-btn" title="Mover para cima" onPointerDown={(e) => e.stopPropagation()}
           aria-label={`Mover página ${i + 1} para cima`}
           onClick={(e) => { e.stopPropagation(); onMove(p.id, -1); }}>↑</button>
-        <button type="button" className="mini-btn" title="Mover para baixo" draggable={false}
+        <button type="button" className="mini-btn" title="Mover para baixo" onPointerDown={(e) => e.stopPropagation()}
           aria-label={`Mover página ${i + 1} para baixo`}
           onClick={(e) => { e.stopPropagation(); onMove(p.id, 1); }}>↓</button>
-        <button type="button" className="mini-btn" title="Duplicar página" draggable={false}
+        <button type="button" className="mini-btn" title="Duplicar página" onPointerDown={(e) => e.stopPropagation()}
           aria-label={`Duplicar página ${i + 1}`}
           onClick={(e) => { e.stopPropagation(); onDuplicate(p.id); }}>⧉</button>
-        <button type="button" className="mini-btn" title="Excluir página" draggable={false}
+        <button type="button" className="mini-btn" title="Excluir página" onPointerDown={(e) => e.stopPropagation()}
           aria-label={`Excluir página ${i + 1}`}
           onClick={(e) => { e.stopPropagation(); onRemove(p.id); }}>✕</button>
       </div>
@@ -147,7 +151,7 @@ const ThumbItem = memo(function ThumbItem({
   );
 }, (a, b) =>
   a.page === b.page && a.index === b.index && a.selected === b.selected
-  && a.dragging === b.dragging
+  && a.dragging === b.dragging && a.dropMark === b.dropMark
   && a.catalog.theme === b.catalog.theme
   && a.catalog.size === b.catalog.size
   && a.catalog.subtitle === b.catalog.subtitle
@@ -189,7 +193,16 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
   const [fitBg, setFitBg] = useState<string | null>(null); // null = cor do tema
   const [removeWhite, setRemoveWhite] = useState(false);
   const [measured, setMeasured] = useState<Record<string, { w: number; h: number } | null>>({});
-  const [dragId, setDragId] = useState<string>('');
+  const [dragVisual, setDragVisual] = useState<{
+    id: string; insert: number; x: number; y: number; label: string;
+  } | null>(null);
+  const dragRef = useRef<{
+    id: string; index: number; pointerId: number;
+    startX: number; startY: number; active: boolean;
+    insert: number; timer: number | null; touch: boolean;
+  } | null>(null);
+  const railRef = useRef<HTMLDivElement | null>(null);
+  const suppressClickUntil = useRef(0);
   const [zoom, setZoom] = useState(100); // zoom do canvas (%)
   const [uploadBusy, setUploadBusy] = useState('');
   const [logoRemoveWhite, setLogoRemoveWhite] = useState(false);
@@ -234,6 +247,14 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
     selectedIdRef.current = selectedId;
     if (sessao.id === id) sessao.selectedId = selectedId;
   }, [id, selectedId]);
+
+  // Enquanto arrasta uma miniatura no toque, a página não rola junto.
+  useEffect(() => {
+    if (!dragVisual) return;
+    const prevent = (e: TouchEvent) => e.preventDefault();
+    document.addEventListener('touchmove', prevent, { passive: false });
+    return () => document.removeEventListener('touchmove', prevent);
+  }, [dragVisual]);
 
   // Salvamento automático com debounce + tempo ocioso: escrever no
   // localStorage (JSON com imagens) não pode travar a digitação.
@@ -497,17 +518,106 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
     const result = applyPriceBulk(catalog.pages, priceMode, percent);
     applyCatalog({ ...catalog, pages: result.pages });
   }
-  function dropPage(targetId: string) {
+  // Arrastar para reordenar com Pointer Events (mouse e toque iguais em
+  // Chrome/Firefox). Os handlers leem tudo de refs: a miniatura memoizada
+  // pode guardar um handler antigo sem fechar sobre estado velho — era
+  // exatamente esse o bug do HTML5 drag-and-drop anterior (onDrop com
+  // dragId vazio, soltar não fazia nada).
+  function computeInsert(clientX: number, clientY: number): number {
+    const rail = railRef.current;
     const base = baseAtual();
-    if (!dragId || dragId === targetId) return;
-    const from = base.pages.findIndex((x) => x.id === dragId);
-    const to = base.pages.findIndex((x) => x.id === targetId);
-    if (from < 0 || to < 0) return;
+    if (!rail) return base.pages.length;
+    const items = Array.from(rail.querySelectorAll<HTMLElement>('[data-thumb-id]'));
+    if (items.length < 2) return items.length;
+    const r0 = items[0].getBoundingClientRect();
+    const r1 = items[1].getBoundingClientRect();
+    const horizontal = r1.left > r0.left + 10;
+    for (let i = 0; i < items.length; i++) {
+      const r = items[i].getBoundingClientRect();
+      const mid = horizontal ? r.left + r.width / 2 : r.top + r.height / 2;
+      if ((horizontal ? clientX : clientY) < mid) return i;
+    }
+    return items.length;
+  }
+  function activateDrag(clientX: number, clientY: number) {
+    const d = dragRef.current;
+    if (!d || d.active) return;
+    d.active = true;
+    if (d.timer) { window.clearTimeout(d.timer); d.timer = null; }
+    d.insert = computeInsert(clientX, clientY);
+    const pg = baseAtual().pages[d.index];
+    selectedIdRef.current = d.id;
+    setSelectedId(d.id);
+    setDragVisual({
+      id: d.id, insert: d.insert, x: clientX, y: clientY,
+      label: `${d.index + 1} · ${pg?.title || 'Página'}`,
+    });
+    if (d.touch && 'vibrate' in navigator) navigator.vibrate(15);
+  }
+  function onThumbPointerDown(e: React.PointerEvent, id: string, index: number) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const touch = e.pointerType !== 'mouse';
+    dragRef.current = {
+      id, index, pointerId: e.pointerId,
+      startX: e.clientX, startY: e.clientY,
+      active: false, insert: index, timer: null, touch,
+    };
+    try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* sem captura, segue */ }
+    if (touch) {
+      // No toque, segurar ~350ms pega a página; mover antes disso rola a faixa.
+      const { clientX, clientY } = e;
+      dragRef.current.timer = window.setTimeout(() => activateDrag(clientX, clientY), 350);
+    }
+  }
+  function onThumbPointerMove(e: React.PointerEvent) {
+    const d = dragRef.current;
+    if (!d || e.pointerId !== d.pointerId) return;
+    const dist = Math.hypot(e.clientX - d.startX, e.clientY - d.startY);
+    if (!d.active) {
+      if (d.touch) {
+        if (dist > 10 && d.timer) { window.clearTimeout(d.timer); d.timer = null; dragRef.current = null; }
+        return;
+      }
+      if (dist < 6) return; // clique simples continua clique
+      activateDrag(e.clientX, e.clientY);
+    }
+    e.preventDefault();
+    d.insert = computeInsert(e.clientX, e.clientY);
+    setDragVisual((v) => (v ? { ...v, insert: d.insert, x: e.clientX, y: e.clientY } : v));
+    // Rolagem automática do trilho perto das bordas.
+    const rail = railRef.current;
+    if (rail) {
+      const r = rail.getBoundingClientRect();
+      const horizontal = rail.scrollWidth > rail.clientWidth + 4;
+      if (horizontal) {
+        if (e.clientX < r.left + 36) rail.scrollLeft -= 14;
+        else if (e.clientX > r.right - 36) rail.scrollLeft += 14;
+      } else {
+        if (e.clientY < r.top + 36) rail.scrollTop -= 14;
+        else if (e.clientY > r.bottom - 36) rail.scrollTop += 14;
+      }
+    }
+  }
+  function onThumbPointerUp(e: React.PointerEvent) {
+    const d = dragRef.current;
+    if (!d || e.pointerId !== d.pointerId) return;
+    if (d.timer) window.clearTimeout(d.timer);
+    dragRef.current = null;
+    if (!d.active) return; // foi clique: onClick seleciona
+    suppressClickUntil.current = Date.now() + 300;
+    setDragVisual(null);
+    const base = baseAtual();
+    const from = base.pages.findIndex((x) => x.id === d.id);
+    if (from < 0) return;
+    let to = d.insert;
+    if (to > from) to -= 1;
+    if (to === from) return;
     const pages = [...base.pages];
     const [moved] = pages.splice(from, 1);
     pages.splice(to, 0, moved);
     applyCatalog({ ...base, pages });
-    setDragId('');
+    selectedIdRef.current = d.id;
+    setSelectedId(d.id);
   }
 
   async function changeSlug(value: string) {
@@ -712,16 +822,30 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
         {emPaginas && (
         <section className="pages-col" aria-label="Páginas do catálogo">
           <h3 className="rail-title">Páginas ({catalog.pages.length})</h3>
-          <div className="thumb-rail">
+          <div className={`thumb-rail${dragVisual ? ' dragging-active' : ''}`} ref={railRef}>
             {catalog.pages.map((p, i) => (
               <ThumbItem key={p.id} catalog={catalog} page={p} index={i}
-                selected={page?.id === p.id} dragging={dragId === p.id}
-                onSelect={(pid) => { selectedIdRef.current = pid; setSelectedId(pid); }}
+                selected={page?.id === p.id} dragging={dragVisual?.id === p.id}
+                dropMark={dragVisual && dragVisual.id !== p.id
+                  ? (dragVisual.insert === i ? 'before'
+                    : dragVisual.insert === i + 1 && i === catalog.pages.length - 1 ? 'after' : '')
+                  : ''}
+                onSelect={(pid) => {
+                  if (Date.now() < suppressClickUntil.current) return;
+                  selectedIdRef.current = pid; setSelectedId(pid);
+                }}
                 onMove={movePage} onDuplicate={duplicatePage} onRemove={removePage}
-                onDragStart={setDragId} onDragEnd={() => setDragId('')}
-                onDrop={dropPage} />
+                onThumbPointerDown={onThumbPointerDown}
+                onThumbPointerMove={onThumbPointerMove}
+                onThumbPointerUp={onThumbPointerUp} />
             ))}
           </div>
+          {dragVisual && (
+            <div className="thumb-ghost" aria-hidden
+              style={{ left: dragVisual.x + 14, top: dragVisual.y + 14 }}>
+              {dragVisual.label}
+            </div>
+          )}
           <div className="add-row">
             <button type="button" className="btn btn-small" onClick={() => addPage('capa')}>+ Capa</button>
             <button type="button" className="btn btn-small" onClick={() => addPage('produto')}>+ Item</button>
@@ -730,7 +854,9 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
           </div>
           <p className="hint" style={{ marginTop: 10 }}>
             Clique numa miniatura para editar; arraste a miniatura para
-            reordenar (no celular, use ↑ ↓). “Item” é produto, prato ou
+            reordenar — a linha dourada mostra onde ela vai cair (no
+            celular, segure a miniatura um instante e arraste; ou use
+            ↑ ↓). “Item” é produto, prato ou
             serviço — preço opcional. “Seção” é a divisória de categoria.
           </p>
         </section>
