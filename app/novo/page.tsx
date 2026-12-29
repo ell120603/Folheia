@@ -7,7 +7,8 @@ import {
   PAGE_LAYOUTS, PageLayout, SIZE_PRESETS, SOUND_STYLES, SoundStyle, THEME_PRESETS,
 } from '@/lib/types';
 import { playPageSound } from '@/lib/sound';
-import { loadCatalogs, uid, uniqueSlug, upsertCatalog } from '@/lib/store';
+import { uid, uniqueSlug } from '@/lib/store';
+import { createCatalog, listCatalogs } from '@/lib/client';
 import { SEGMENTS, templateTheme } from '@/lib/templates';
 import AppNav from '@/components/AppNav';
 
@@ -44,7 +45,11 @@ export default function NovoCatalogo() {
     setThemeName(null);
   }
 
-  function create() {
+  const [creating, setCreating] = useState(false);
+
+  async function create() {
+    if (creating) return;
+    setCreating(true);
     const finalTitle = title.trim() || segment.exampleTitle;
     const size = custom
       ? { label: `${customW} × ${customH} · personalizado`, w: Math.max(200, customW || 800), h: Math.max(200, customH || 1000) }
@@ -53,7 +58,7 @@ export default function NovoCatalogo() {
     const now = new Date().toISOString();
     const catalog: Catalog = {
       id: uid(),
-      slug: uniqueSlug(finalTitle, loadCatalogs()),
+      slug: uniqueSlug(finalTitle, await listCatalogs().catch(() => [])),
       title: finalTitle,
       subtitle: subtitle.trim() || segment.exampleSubtitle,
       status: 'rascunho',
@@ -83,8 +88,13 @@ export default function NovoCatalogo() {
       createdAt: now,
       updatedAt: now,
     };
-    upsertCatalog(catalog);
-    router.push(`/editar/${catalog.id}/paginas`);
+    try {
+      const created = await createCatalog(catalog);
+      router.push(`/editar/${created.id}/paginas`);
+    } catch (err) {
+      setCreating(false);
+      window.alert(err instanceof Error ? err.message : 'Não consegui criar o catálogo.');
+    }
   }
 
   return (
@@ -340,8 +350,9 @@ export default function NovoCatalogo() {
         </section>
 
         <div>
-          <button type="button" className="btn btn-primary" onClick={create} style={{ padding: '13px 26px', fontSize: 15 }}>
-            Criar e abrir o editor →
+          <button type="button" className="btn btn-primary" disabled={creating}
+            onClick={() => void create()} style={{ padding: '13px 26px', fontSize: 15 }}>
+            {creating ? 'Criando…' : 'Criar e abrir o editor →'}
           </button>
           <p className="hint" style={{ marginTop: 10 }}>
             O catálogo nasce como rascunho, com capa, páginas de exemplo do segmento e contracapa de contato.

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Catalog, ViewEvent } from '@/lib/types';
-import { loadCatalogs, loadEvents } from '@/lib/store';
+import { getCatalog, getHealth, listEvents } from '@/lib/client';
 import AppNav from '@/components/AppNav';
 import { IconBack, IconEye, IconPencil } from '@/components/icons';
 
@@ -13,12 +13,17 @@ export default function Estatisticas() {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [events, setEvents] = useState<ViewEvent[]>([]);
   const [missing, setMissing] = useState(false);
+  const [localMode, setLocalMode] = useState(false);
 
   useEffect(() => {
-    const found = loadCatalogs().find((c) => c.id === params.id);
-    if (!found) { setMissing(true); return; }
-    setCatalog(found);
-    setEvents(loadEvents().filter((e) => e.catalogId === found.id));
+    getHealth().then((h) => setLocalMode(!h.databaseConfigured));
+    getCatalog(params.id)
+      .then(async (found) => {
+        if (!found) { setMissing(true); return; }
+        setCatalog(found);
+        setEvents(await listEvents(found.id));
+      })
+      .catch(() => setMissing(true));
   }, [params.id]);
 
   const views = events.filter((e) => e.type === 'view');
@@ -158,10 +163,13 @@ export default function Estatisticas() {
           </p>
         )}
       </section>
-      <p className="hint" style={{ marginTop: 14 }}>
-        Estatísticas locais desta versão: contam aberturas e cliques feitos neste
-        navegador. Na fase da nuvem passam a valer para qualquer visitante.
-      </p>
+      {localMode && (
+        <p className="hint" style={{ marginTop: 14 }}>
+          Modo local: estas estatísticas contam aberturas e cliques feitos
+          neste navegador. Com o banco em produção, valem para qualquer
+          visitante do link público.
+        </p>
+      )}
       </main>
     </>
   );

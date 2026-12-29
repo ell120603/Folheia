@@ -5,3 +5,7 @@ services:
     ports:
       - "3000:3000"
     restart: unless-stopped
+    # Sem variáveis: modo local (catálogos no navegador).
+    # Com DATABASE_URL: catálogos no Postgres e link público funcional.
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-}

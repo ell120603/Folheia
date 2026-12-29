@@ -245,28 +245,33 @@ transparente, inclusive junto do ajuste ao tamanho); foto que já vem com
 fundo próprio é para o modo **“foto na página toda”**. Nada é bloqueado —
 é orientação com ferramenta junto.
 
-## Limitação honesta da v1
+## Produção e modo local
 
-Esta versão **não tem backend**: catálogos, imagens e estatísticas ficam no
-**localStorage do navegador** (`folheia:catalogs` e `folheia:events`). Ou seja:
+Com a variável `DATABASE_URL` definida no deploy, os catálogos e as
+estatísticas vivem num **Postgres** (Neon, Vercel Postgres, Supabase ou
+qualquer Postgres) e o **link público abre para qualquer pessoa**. Sem a
+variável (dev local/Docker), continua o **modo local**: tudo no
+localStorage do navegador, link público só naquele navegador — ótimo para
+testar no PC.
 
-- funciona 100% para testar, montar catálogos e ver o painel;
-- mas o link público só abre **no mesmo navegador** onde o catálogo foi criado,
-  e limpar os dados do navegador apaga tudo;
-- imagens são redimensionadas (máx. 1200px) e guardadas como dataURL — muitos
-  catálogos com muitas fotos podem encher o limite do localStorage (~5 MB).
+**Não há login nesta versão**: dashboard/editor abrem direto, e qualquer
+pessoa com o endereço do site pode editar/excluir catálogos — compartilhe
+só os links `/c/...`. Login é o próximo passo quando quiser proteger.
 
-A fase 2 resolve isso com **Supabase** (login + banco Postgres + armazenamento
-de imagens), mantendo as telas: toda a persistência está isolada em
-`lib/store.ts`. O desenho completo está em [docs/ARQUITETURA.md](docs/ARQUITETURA.md)
-e as opções de deploy (free/quase free) em [docs/DEPLOY.md](docs/DEPLOY.md).
+Passo a passo completo de deploy gratuito (Vercel + Postgres):
+**[docs/PRODUCAO.md](docs/PRODUCAO.md)**. Diagnóstico rápido do deploy:
+`GET /api/health`.
+
+Limitação atual: as imagens ainda vão dentro do catálogo no banco
+(data URL), com limite de 4 MB por catálogo ao salvar. Storage de imagens
+é o próximo passo.
 
 ## Stack
 
 - **Next.js 15** (App Router) + **React 19** + **TypeScript**
 - CSS puro em `app/globals.css` (sem Tailwind, sem biblioteca de UI)
 - Som de página gerado com WebAudio (nenhum arquivo de áudio)
-- Persistência v1: localStorage · fase 2: Supabase
+- Persistência: Postgres via `DATABASE_URL` (produção) ou localStorage (modo local)
 
 ## Estrutura
 
@@ -278,6 +283,7 @@ app/
                       compartilhar, previa) — rotas reais
   stats/[id]/         estatísticas por catálogo
   c/[slug]/           catálogo público
+  api/                health, catalogs, public, events
   globals.css         todo o visual (interface clara + livro)
 components/
   AppNav.tsx          barra fina do app (camada 1 da navegação)
@@ -288,22 +294,25 @@ components/
 lib/
   types.ts            modelo de dados, tamanhos e temas preset
   templates.ts        modelos iniciais por segmento
-  store.ts            persistência (localStorage hoje, Supabase amanhã)
+  client.ts           camada de dados da UI (API/banco ou localStorage)
+  store.ts            modo local (localStorage) + seed demo
+  server/             banco Postgres e validação (só servidor)
   sound.ts            sons de virar página (WebAudio sintetizado)
   image.ts            upload: ajuste ao tamanho, remover fundo branco, medir
   bulk.ts             importar itens e preço em massa
 docs/
-  ARQUITETURA.md      fase 2: schema do banco e o que muda no código
-  DEPLOY.md           opções free/quase free, passo a passo
+  PRODUCAO.md         deploy em produção: Vercel + Postgres, passo a passo
+  DEPLOY.md           opções de hospedagem free/quase free
+  ARQUITETURA.md      desenho antigo da fase 2 (referência histórica)
   TESTE.md            roteiro de teste manual no PC
 ```
 
 ## Roadmap
 
-1. **v1 (esta):** criar, editar, publicar localmente, estatísticas locais.
-2. **Fase 2 — Supabase + Vercel:** login de verdade, catálogos e imagens na
-   nuvem, link público funcionando para qualquer pessoa, estatísticas reais de
-   quem abriu. Ver `docs/ARQUITETURA.md`.
-3. **Fase 3 — extras:** domínio próprio por loja, sacola de pedido pelo
+1. **v1:** criar, editar, publicar localmente, estatísticas locais.
+2. **Produção (esta):** Postgres via `DATABASE_URL`, link público para
+   qualquer pessoa, estatísticas reais. Sem login por enquanto.
+   Ver `docs/PRODUCAO.md`.
+3. **Extras:** storage de imagens, domínio próprio por loja, sacola de pedido pelo
    WhatsApp, exportar PDF/imagens, agendar publicação. (QR code, estatísticas
    por página, importar de planilha e mensagem pronta já entraram.)

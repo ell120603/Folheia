@@ -17,7 +17,8 @@ import {
   THEME_PRESETS, TitleSize, resolveEffects, whatsappLigado,
 } from '@/lib/types';
 import { playPageSound } from '@/lib/sound';
-import { loadCatalogs, newPage, slugify, upsertCatalog } from '@/lib/store';
+import { newPage, slugify } from '@/lib/store';
+import { getCatalog, listCatalogs, saveCatalog } from '@/lib/client';
 import { fitImageToSize, measureImage, processUpload } from '@/lib/image';
 import {
   PriceBulkMode, applyPriceBulk, countPriceBulk, importedPages, parseImportText,
@@ -181,6 +182,7 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
   const [notFound, setNotFound] = useState(false);
   const [selectedId, setSelectedId] = useState<string>('');
   const [saved, setSaved] = useState(true);
+  const [saveError, setSaveError] = useState('');
   const [slugError, setSlugError] = useState('');
   const [adjustToPage, setAdjustToPage] = useState(true);
   const [fitMode, setFitMode] = useState<'cortar' | 'completar'>('cortar');
@@ -209,8 +211,10 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
   const idleRef = useRef<number | null>(null);
 
   useEffect(() => {
-    const found = loadCatalogs().find((c) => c.id === id);
-    if (!found) { setNotFound(true); return; }
+    let alive = true;
+    getCatalog(id).then((found) => {
+      if (!alive) return;
+      if (!found) { setNotFound(true); return; }
     if (sessao.id !== id) {
       sessao.id = id; sessao.selectedId = ''; sessao.past = []; sessao.future = [];
       historyRef.current = { past: [], future: [] };
@@ -218,9 +222,11 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
     }
     catalogRef.current = found;
     setCatalog(found);
-    setSelectedId(
-      found.pages.some((x) => x.id === sessao.selectedId)
-        ? sessao.selectedId : found.pages[0]?.id ?? '');
+      setSelectedId(
+        found.pages.some((x) => x.id === sessao.selectedId)
+          ? sessao.selectedId : found.pages[0]?.id ?? '');
+    }).catch(() => { if (alive) setNotFound(true); });
+    return () => { alive = false; };
   }, [id]);
 
   // Lembra a página selecionada entre as subtelas.
@@ -241,7 +247,14 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
       window.cancelIdleCallback(idleRef.current);
     }
     saveTimer.current = window.setTimeout(() => {
-      const gravar = () => { upsertCatalog(catalog); setSaved(true); };
+      const gravar = () => {
+        saveCatalog(catalog)
+          .then(() => { setSaved(true); setSaveError(''); })
+          .catch((err) => {
+            setSaved(false);
+            setSaveError(err instanceof Error ? err.message : 'Não consegui salvar.');
+          });
+      };
       if ('requestIdleCallback' in window) {
         idleRef.current = window.requestIdleCallback(gravar, { timeout: 1200 });
       } else gravar();
@@ -259,7 +272,9 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
   // pendente no debounce — navegar nunca perde edição.
   useEffect(() => {
     const flush = () => {
-      if (catalogRef.current && !firstLoad.current) upsertCatalog(catalogRef.current);
+      if (catalogRef.current && !firstLoad.current) {
+        void saveCatalog(catalogRef.current).catch(() => undefined);
+      }
     };
     const onVis = () => { if (document.visibilityState === 'hidden') flush(); };
     document.addEventListener('visibilitychange', onVis);
@@ -495,10 +510,12 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
     setDragId('');
   }
 
-  function changeSlug(value: string) {
+  async function changeSlug(value: string) {
     if (!catalog) return;
     const slug = slugify(value);
-    const clash = loadCatalogs().some((c) => c.id !== catalog.id && c.slug === slug);
+    if (slug === catalog.slug) { setSlugError(''); return; }
+    const all = await listCatalogs().catch(() => []);
+    const clash = all.some((c) => c.id !== catalog.id && c.slug === slug);
     setSlugError(clash ? 'Esse link já está em uso por outro catálogo.' : '');
     if (!clash) update({ slug });
   }
@@ -625,8 +642,10 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
               )}
             </span>
           </div>
-          <span className="saved-indicator" role="status">
-            {saved ? <><IconCheck /> Salvo</> : 'Salvando…'}
+          <span className="saved-indicator" role="status"
+            title={saveError || undefined}
+            style={saveError ? { color: 'var(--danger)' } : undefined}>
+            {saveError ? 'Erro ao salvar' : saved ? <><IconCheck /> Salvo</> : 'Salvando…'}
           </span>
           <span className="doc-sep" aria-hidden />
           <div className="doc-grupo" role="group" aria-label="Desfazer e refazer">
@@ -680,6 +699,13 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
           ))}
         </nav>
       </div>
+
+      {saveError && (
+        <p className="erro-banner" role="alert" style={{ marginBottom: 14 }}>
+          Não consegui salvar: {saveError} Suas edições continuam na tela —
+          corrija e edite qualquer campo para tentar salvar de novo.
+        </p>
+      )}
 
       <div className={`editor-layout tab-${secao}${emPaginas ? '' : ' sem-paginas'}`}>
         {/* ------- trilho de miniaturas (como slides/páginas) ------- */}
@@ -1541,7 +1567,7 @@ export default function Editor({ id, secao }: { id: string; secao: EditorSecao }
               <div className="field">
                 <label>Link público (slug)</label>
                 <input type="text" defaultValue={catalog.slug} key={catalog.id}
-                  onBlur={(e) => changeSlug(e.target.value)} />
+                  onBlur={(e) => void changeSlug(e.target.value)} />
                 {slugError
                   ? <span className="hint" style={{ color: 'var(--danger)' }}>{slugError}</span>
                   : <span className="hint">folheia…/c/{catalog.slug}</span>}

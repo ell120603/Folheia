@@ -1,5 +1,10 @@
 # Deploy do Folheia — opções free ou quase free
 
+> **Para colocar em produção de verdade** (banco Postgres + link público
+> funcional), siga **[PRODUCAO.md](PRODUCAO.md)** — este
+> arquivo é o panorama de hospedagens. Sem `DATABASE_URL`, qualquer deploy
+> sobe em modo local (catálogos no navegador de quem cria).
+
 > Preços e limites de planos mudam com frequência. Os valores abaixo são a
 > ordem de grandeza conhecida — **confira no site de cada serviço** antes de
 > decidir ou pagar qualquer coisa.

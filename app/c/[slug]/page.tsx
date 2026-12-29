@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import Book from '@/components/Book';
 import { Catalog } from '@/lib/types';
-import { loadCatalogs, recordEvent } from '@/lib/store';
+import { getPublicCatalog, recordViewEvent } from '@/lib/client';
 
 export default function CatalogoPublico() {
   const params = useParams<{ slug: string }>();
@@ -13,19 +13,23 @@ export default function CatalogoPublico() {
   const [state, setState] = useState<'loading' | 'ok' | 'missing'>('loading');
 
   useEffect(() => {
-    const found = loadCatalogs().find(
-      (c) => c.slug === params.slug && c.status === 'publicado',
-    );
-    if (!found) { setState('missing'); return; }
-    setCatalog(found);
-    setState('ok');
-    document.title = `${found.title} · Folheia`;
-    // 1 visualização por sessão do navegador
-    const key = `folheia:viewed:${found.id}`;
-    if (!sessionStorage.getItem(key)) {
-      sessionStorage.setItem(key, '1');
-      recordEvent(found.id, 'view');
-    }
+    let alive = true;
+    getPublicCatalog(params.slug)
+      .then((found) => {
+        if (!alive) return;
+        if (!found) { setState('missing'); return; }
+        setCatalog(found);
+        setState('ok');
+        document.title = `${found.title} · Folheia`;
+        // 1 visualização por sessão do navegador
+        const key = `folheia:viewed:${found.id}`;
+        if (!sessionStorage.getItem(key)) {
+          sessionStorage.setItem(key, '1');
+          recordViewEvent(found.id, 'view');
+        }
+      })
+      .catch(() => { if (alive) setState('missing'); });
+    return () => { alive = false; };
   }, [params.slug]);
 
   if (state === 'loading') {
@@ -52,8 +56,8 @@ export default function CatalogoPublico() {
         {catalog.subtitle && <p>{catalog.subtitle}</p>}
       </header>
       <Book catalog={catalog}
-        onWhatsapp={(page) => recordEvent(catalog.id, 'whatsapp', page)}
-        onPopup={(page) => recordEvent(catalog.id, 'popup', page)} />
+        onWhatsapp={(page) => recordViewEvent(catalog.id, 'whatsapp', page)}
+        onPopup={(page) => recordViewEvent(catalog.id, 'popup', page)} />
       <p className="public-foot">
         Toque ou clique para folhear · feito com <Link href="/">Folheia</Link>
       </p>

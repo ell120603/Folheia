@@ -1103,3 +1103,13 @@ details.outros-textos[open] > summary { margin-bottom: 12px; }
   .editor-tab.active { background: var(--gold-tint); box-shadow: inset 0 0 0 1px #e7d9ae; }
   .tab-so-celular { display: flex; }
 }
+
+/* ---------- avisos (produção/modo local) ---------- */
+.erro-banner {
+  color: var(--danger); background: #fdf1f0; border: 1px solid #f3c6c2;
+  border-radius: 10px; padding: 10px 12px; font-size: 14px;
+}
+.mode-banner {
+  background: var(--gold-tint); border: 1px solid #e7d9ae; color: #5c4a12;
+  border-radius: 12px; padding: 10px 14px; font-size: 13.5px; margin-bottom: 18px;
+}

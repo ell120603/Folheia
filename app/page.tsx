@@ -3,7 +3,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Catalog, ViewEvent } from '@/lib/types';
-import { deleteCatalog, loadCatalogs, loadEvents, saveCatalogs, uid, uniqueSlug } from '@/lib/store';
+import { uid, uniqueSlug } from '@/lib/store';
+import {
+  createCatalog, getHealth, listCatalogs, listEvents, removeCatalog, saveCatalog,
+} from '@/lib/client';
 import ShareQr from '@/components/ShareQr';
 import AppNav from '@/components/AppNav';
 
@@ -11,10 +14,15 @@ export default function Dashboard() {
   const [catalogs, setCatalogs] = useState<Catalog[] | null>(null);
   const [events, setEvents] = useState<ViewEvent[]>([]);
   const [copied, setCopied] = useState<string>('');
+  const [localMode, setLocalMode] = useState(false);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
-    setCatalogs(loadCatalogs());
-    setEvents(loadEvents());
+    getHealth().then((h) => setLocalMode(!h.databaseConfigured));
+    Promise.all([listCatalogs(), listEvents()])
+      .then(([cats, evs]) => { setCatalogs(cats); setEvents(evs); })
+      .catch((err) => setLoadError(
+        err instanceof Error ? err.message : 'Não consegui carregar os catálogos.'));
   }, []);
 
   const stats = useMemo(() => {
@@ -44,12 +52,7 @@ export default function Dashboard() {
 
   const viewsOf = (id: string) => events.filter((e) => e.catalogId === id && e.type === 'view').length;
 
-  function persist(next: Catalog[]) {
-    setCatalogs(next);
-    saveCatalogs(next);
-  }
-
-  function duplicate(c: Catalog) {
+  async function duplicate(c: Catalog) {
     if (!catalogs) return;
     const copy: Catalog = JSON.parse(JSON.stringify(c));
     copy.id = uid();
@@ -59,22 +62,38 @@ export default function Dashboard() {
     copy.pages = copy.pages.map((p) => ({ ...p, id: uid() }));
     copy.createdAt = new Date().toISOString();
     copy.updatedAt = copy.createdAt;
-    persist([copy, ...catalogs]);
+    try {
+      const created = await createCatalog(copy);
+      setCatalogs([created, ...catalogs]);
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Não consegui duplicar o catálogo.');
+    }
   }
 
-  function remove(c: Catalog) {
+  async function remove(c: Catalog) {
     if (!catalogs) return;
     if (!window.confirm(`Excluir o catálogo "${c.title}"? Isso não tem volta.`)) return;
-    deleteCatalog(c.id);
-    setCatalogs(catalogs.filter((x) => x.id !== c.id));
-    setEvents(loadEvents());
+    try {
+      await removeCatalog(c.id);
+      setCatalogs(catalogs.filter((x) => x.id !== c.id));
+      setEvents(await listEvents());
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Não consegui excluir o catálogo.');
+    }
   }
 
-  function toggleStatus(c: Catalog) {
+  async function toggleStatus(c: Catalog) {
     if (!catalogs) return;
-    persist(catalogs.map((x) => (x.id === c.id
-      ? { ...x, status: x.status === 'publicado' ? 'rascunho' as const : 'publicado' as const }
-      : x)));
+    const next = {
+      ...c,
+      status: c.status === 'publicado' ? 'rascunho' as const : 'publicado' as const,
+    };
+    try {
+      const saved = await saveCatalog(next);
+      setCatalogs(catalogs.map((x) => (x.id === c.id ? saved : x)));
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Não consegui salvar o catálogo.');
+    }
   }
 
   async function copyLink(c: Catalog) {
@@ -92,6 +111,14 @@ export default function Dashboard() {
     <>
       <AppNav ativo="inicio" />
       <main className="shell">
+      {localMode && (
+        <p className="mode-banner">
+          <b>Modo local:</b> sem banco configurado, os catálogos ficam neste
+          navegador e o link público só abre aqui. Para publicar de verdade,
+          siga <code>docs/PRODUCAO.md</code>.
+        </p>
+      )}
+      {loadError && <p className="erro-banner" role="alert">{loadError}</p>}
       <p className="tagline">
         Catálogos digitais folheáveis para qualquer negócio — crie, personalize,
         compartilhe o link e acompanhe as visualizações.
@@ -162,11 +189,11 @@ export default function Dashboard() {
                 <div className="catalog-actions">
                   <Link className="btn btn-small btn-primary" href={`/editar/${c.id}/paginas`}>Editar</Link>
                   <Link className="btn btn-small" href={`/stats/${c.id}`}>Estatísticas</Link>
-                  <button type="button" className="btn btn-small" onClick={() => toggleStatus(c)}>
+                  <button type="button" className="btn btn-small" onClick={() => void toggleStatus(c)}>
                     {c.status === 'publicado' ? 'Despublicar' : 'Publicar'}
                   </button>
-                  <button type="button" className="btn btn-small" onClick={() => duplicate(c)}>Duplicar</button>
-                  <button type="button" className="btn btn-small btn-danger" onClick={() => remove(c)}>Excluir</button>
+                  <button type="button" className="btn btn-small" onClick={() => void duplicate(c)}>Duplicar</button>
+                  <button type="button" className="btn btn-small btn-danger" onClick={() => void remove(c)}>Excluir</button>
                 </div>
               </article>
             );

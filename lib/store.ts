@@ -1,10 +1,10 @@
 import { Catalog, Page, THEME_PRESETS, ViewEvent } from './types';
 
 /**
- * Camada de persistência da v1: localStorage.
- * Toda a UI fala só com este módulo — na fase 2, trocar as implementações
- * por chamadas ao Supabase (auth + Postgres + Storage) sem mexer nas telas.
- * Ver docs/ARQUITETURA.md.
+ * Persistência local (modo sem banco): localStorage.
+ * Com DATABASE_URL no servidor, a UI usa a API/Postgres via lib/client.ts;
+ * sem banco (dev local/Docker), continua exatamente como aqui.
+ * O seed demo também é usado pelo servidor para semear o banco vazio.
  */
 
 const CATALOGS_KEY = 'folheia:catalogs';
@@ -132,7 +132,7 @@ export function newPage(type: Page['type']): Page {
 
 const IMG = 'https://catalogoblack.vercel.app/assets/produtos/';
 
-function seedCatalog(): Catalog {
+export function seedCatalog(): Catalog {
   const now = new Date().toISOString();
   const product = (
     title: string, img: string, priceFrom: string, price: string,
@@ -203,7 +203,7 @@ function seedCatalog(): Catalog {
 }
 
 /** Eventos fictícios só do catálogo demo, para o gráfico nascer vivo. */
-function seedEvents(catalogId: string): ViewEvent[] {
+export function seedEvents(catalogId: string): ViewEvent[] {
   const perDay = [14, 22, 18, 31, 47, 39, 26]; // últimos 7 dias (hoje por último)
   const events: ViewEvent[] = [];
   perDay.forEach((count, i) => {

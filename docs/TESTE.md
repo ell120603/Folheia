@@ -154,5 +154,13 @@ Abrir **http://localhost:3000**. Para parar: `Ctrl+C` e depois
 
 ## Limites conhecidos desta versão
 
-- Catálogos e estatísticas ficam no **navegador** (localStorage): o link público só abre no mesmo navegador onde o catálogo foi criado. Nuvem e login são a fase 2 (Supabase).
+- Rodando local sem `DATABASE_URL`, catálogos e estatísticas ficam no **navegador** (localStorage) e o link público só abre no mesmo navegador. Em produção com banco, o link abre para qualquer pessoa — ver `docs/PRODUCAO.md`.
 - Remover fundo branco é por cor: produto branco sobre fundo branco pode perder partes claras.
+
+
+### 16. Produção (banco + link público)
+- [ ] `GET /api/health` no site publicado → `mode: "banco"`, `databaseConnected: true`.
+- [ ] Dashboard/editor abrem direto, sem login (nesta versão quem tiver o endereço edita — compartilhar só os links `/c/...`).
+- [ ] Criar catálogo, publicar, abrir o link `/c/...` em janela anônima/celular → abre direto; rascunho no link → "não encontrado".
+- [ ] Visualizar e clicar no WhatsApp/"Saiba mais" como cliente → estatísticas do catálogo registram.
+- [ ] Banco vazio na primeira abertura → demo 7bios já vem publicado.
